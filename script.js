@@ -797,9 +797,9 @@ lightbox?.addEventListener("touchend", e => {
    The page looks a few numbers ahead (GAP) of the last file it finds, so keep numbers roughly consecutive.
    REEL_LINKS below only applies to picture slides of the auto-slot galleries (none needs it right now); a slide without an entry opens the Facebook profile. ---------- */
 const GALLERY_AUTO = [
-  { card: 0, prefix: "images/pm",        exts: ["jpg", "png", "webp"],        alt: "Photo manipulation" },
+  { card: 0, prefix: "images/pm",        exts: ["webp", "jpg", "png"],        alt: "Photo manipulation" },
   // Cinematic Reels + VFX are explicit <video> slides in index.html now (folders Cinematic/ and VFX/) - no image probing for them.
-  { card: 2, prefix: "images/project",   exts: ["jpg", "png", "webp"],        alt: "Advertising project" }
+  { card: 2, prefix: "images/project",   exts: ["webp", "jpg", "png"],        alt: "Advertising project" }
 ];
 const MAX_SLIDES = 30;          // per gallery
 const GAP = 4;                  // how many missing numbers in a row are tolerated
@@ -1370,7 +1370,7 @@ updateScrollOrbit(true);
     }, 260);
   };
 
-  const BA_MAX = 30, BA_GAP = 4, BA_EXTS = ["jpg", "png", "webp"];
+  const BA_MAX = 30, BA_GAP = 4, BA_EXTS = ["webp", "jpg", "png"];
   const ok = [];
   const baNum = el => +((/ba(\d+)-before/.exec(el.dataset.before || "") || [])[1]) || 0;
   const pad2 = n => String(n).padStart(2, "0");
@@ -1432,7 +1432,7 @@ updateScrollOrbit(true);
     const pair = el._pair;
     if (!pair || el.style.backgroundImage) return;
     const base = pair.after.replace(/-after\.[a-z0-9]+$/i, "-thumb");
-    const t = await firstOf(base, ["jpg"]);                 // optional tiny thumbnail: images/ba5-thumb.jpg
+    const t = await firstOf(base, ["webp", "jpg"]);         // optional tiny thumbnail: images/ba5-thumb.webp/.jpg
     if (!el.style.backgroundImage) el.style.backgroundImage = `url("${t || pair.after}")`;
   };
   const register = pair => {                              // a pair whose two files really exist
@@ -1485,10 +1485,16 @@ updateScrollOrbit(true);
   };
 
   (async () => {
-    const checks = await Promise.all(thumbs.slice().map(async el => ({   // pairs declared in index.html: checked all at once, so the counter shows the full number straight away
-      el, good: (await probe(el.dataset.before)) && (await probe(el.dataset.after))
-    })));
-    checks.forEach(({ el, good }) => { if (good) register({ el, before: el.dataset.before, after: el.dataset.after }); else el.remove(); });
+    /* pairs declared in index.html: checked all at once, so the counter shows the full number straight away.
+       WebP is preferred when it exists; the declared jpg stays as the fallback. */
+    const checkPair = async el => {
+      const bBase = el.dataset.before.replace(/\.[a-z0-9]+$/i, ""), aBase = el.dataset.after.replace(/\.[a-z0-9]+$/i, "");
+      let before = await firstOf(bBase, ["webp"]), after = before ? await firstOf(aBase, ["webp"]) : "";
+      if (!before || !after) { before = await firstOf(bBase, ["jpg", "png"]); after = before ? await firstOf(aBase, ["jpg", "png"]) : ""; }
+      return { el, before, after };
+    };
+    const checks = await Promise.all(thumbs.slice().map(checkPair));
+    checks.forEach(({ el, before, after }) => { if (before && after) register({ el, before, after }); else el.remove(); });
     if (ok.length) apply(ok[0]);                          // show the first pair right away
 
     /* auto pairs: images/ba5-before.jpg + images/ba5-after.jpg ... up to ba30. Nothing is shown for numbers that do not exist. */

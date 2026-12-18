@@ -3,13 +3,13 @@
 "use strict";
 const sec = document.getElementById("creation"); if (!sec) return;
 const wall = sec.querySelector(".cr-wall"), more = sec.querySelector(".cr-more"), numEl = sec.querySelector(".cr-count b");
-const MAX = 300, GAP = 8, EXTS = ["jpg", "jpeg", "png", "webp"], FIRST = 20;
+const MAX = 300, GAP = 8, EXTS = ["webp", "jpg", "jpeg", "png"], FIRST = 20;
 /* LOAD-SAFETY (v2): this section must never compete with the intro for the network.
    - discovery starts only after the visitor has pressed Enter (or the gate is gone), never during the intro
    - it probes 6 numbers at a time (was 32 x 4 extensions = ~150 requests in one burst, which GitHub Pages answers with 503 / HTTP2 resets)
    - the extension that worked last is tried first, and the result is cached for 6 h so a revisit only checks the next 2 numbers
    - the pictures themselves are requested only when the section is near the screen (the old observer used the wall as root, so ~25 full-size images loaded at page start) */
-const BATCH = 6, CK = "tm-cr-cache-v2", TTL = 6 * 3600 * 1000;
+const BATCH = 6, CK = "tm-cr-cache-v3", TTL = 6 * 3600 * 1000;
 let hintExt = null;
 const afterGate = fn => {
   const free = () => !document.body.classList.contains("gate-locked");
@@ -84,20 +84,27 @@ const find = async n => {            // try extensions sequentially (jpg first) 
 const want = () => { const w = glass.clientWidth; return w >= 1120 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2; };
 const gapPx = () => (innerWidth <= 900 ? 9 : 14);
 
-/* lazy picture loading inside the wall */
+/* lazy picture loading inside the wall: tiles use the small thumbs/lN.webp, and silently fall back to the full picture if a thumb is missing */
+const loadPic = (t, u, f) => {
+  const im = new Image(); im.decoding = "async";
+  im.onload = () => { t.firstChild.style.backgroundImage = "url('" + u + "')"; t.classList.add("ld"); };
+  im.onerror = () => { if (f && u !== f) loadPic(t, f, null); else t.classList.add("ld"); };
+  im.src = u;
+};
+const thumbUrl = it => "images/thumbs/l" + it.n + ".webp";
 const lazy = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return; const t = e.target; lazy.unobserve(t);
-  const im = new Image(); im.onload = () => { t.firstChild.style.backgroundImage = "url('" + t.dataset.u + "')"; t.classList.add("ld"); }; im.onerror = () => t.classList.add("ld"); im.src = t.dataset.u;
+  loadPic(t, t.dataset.u, t.dataset.f);
 }), { root: wall, rootMargin: "400px 0px" }) : null;
 
 let secNear = !("IntersectionObserver" in window); const pending = [];
 if (!secNear) { const sio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { secNear = true; pending.splice(0).forEach(t => t.isConnected && lazy.observe(t)); sio.disconnect(); } }, { rootMargin: "1100px 0px" }); sio.observe(sec); }
 const tile = (it, copy) => {
-  const t = document.createElement("div"); t.className = "cr-tile"; t.dataset.u = it.u; t.dataset.k = it.k;
+  const t = document.createElement("div"); t.className = "cr-tile"; t.dataset.f = it.u; t.dataset.u = thumbUrl(it); t.dataset.k = it.k;
   if (copy) t.setAttribute("aria-hidden", "true"); else { t.setAttribute("role", "img"); t.setAttribute("aria-label", "AI artwork " + it.n); }
   t.innerHTML = '<div class="cr-img" style="padding-bottom:' + it.r * 100 + '%"></div><span class="cr-num">' + String(it.n).padStart(2, "0") + '</span><div class="cr-guard"></div>';
   t.addEventListener("click", () => open(it.k));
-  lazy ? (secNear ? lazy.observe(t) : pending.push(t)) : (t.firstChild.style.backgroundImage = "url('" + it.u + "')", t.classList.add("ld"));
+  lazy ? (secNear ? lazy.observe(t) : pending.push(t)) : loadPic(t, t.dataset.u, it.u);
   return t;
 };
 
