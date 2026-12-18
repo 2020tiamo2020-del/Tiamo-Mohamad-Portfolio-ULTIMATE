@@ -190,6 +190,81 @@ const setBidiText = (el, text, arClass) => {
      document-capture listener) swallows any such click. */
   let blockClickUntil = 0, ytDragClear = 0;
 
+  /* helix6 — GLOBAL DRAG GUARD (independent of the stage handlers above).
+     Any pointer gesture that starts inside #youtube and travels more than 8px is a DRAG, never a click:
+     when it is released (pointerup / pointercancel / mouseup) the guard is armed for 500ms and every
+     click / auxclick / dblclick that arrives ANYWHERE on the page is swallowed at window-capture level —
+     before page-flight's document-capture listener, before the #scrollOrbit handler, before nav-dock
+     items, the logo, chips, arrows, links, anything. Programmatic clicks (element.click(), detail 0) are
+     swallowed too while the guard is armed, and the default action of the release (mouseup/pointerup) is
+     cancelled where the browser allows it. State is exposed on window for other scripts:
+       window.__ytDrag          true from pointerdown inside #youtube until 450ms after release
+       window.__ytGuardUntil    performance.now() timestamp the click guard runs to
+       window.__ytGuard()       true while the guard is armed
+       window.__ytLastDownInYt  performance.now() of the last pointerdown that started inside #youtube
+     Clean clicks keep working: a press that moves <= 8px and lasts <= 300ms never arms the guard. */
+  const GUARD_MS = 500, GUARD_PX = 8, LONG_PRESS = 300;
+  let guardUntil = 0;
+  let gDown = false, gDrag = false, gId = null, gX = 0, gY = 0, gDownT = 0, gDownInYt = false, gGuardClear = 0;
+  window.__ytGuardUntil = 0;
+  window.__ytLastDownInYt = 0;
+  window.__ytGuard = () => performance.now() <= guardUntil;
+  const inYt = t => !!(t && ((t.closest && t.closest("#youtube")) || t === sec || (sec.contains && sec.contains(t))));
+  const armGuard = ms => {
+    const until = performance.now() + (ms == null ? GUARD_MS : ms);
+    if (until > guardUntil) guardUntil = until;
+    window.__ytGuardUntil = guardUntil;
+    window.__ytDrag = true;
+    if (document.body) document.body.classList.add("yt-dragging");
+    if (gGuardClear) clearTimeout(gGuardClear);
+    gGuardClear = setTimeout(() => {
+      if (performance.now() >= guardUntil) { window.__ytDrag = false; if (document.body) document.body.classList.remove("yt-dragging"); }
+    }, GUARD_MS + 30);
+  };
+  addEventListener("pointerdown", e => {
+    gDown = true; gDrag = false;
+    gId = e.pointerId == null ? null : e.pointerId;
+    gX = e.clientX || 0; gY = e.clientY || 0; gDownT = performance.now();
+    gDownInYt = inYt(e.target);
+    if (gDownInYt) window.__ytLastDownInYt = gDownT;
+  }, true);
+  addEventListener("pointermove", e => {
+    if (!gDown) return;
+    if (gId != null && e.pointerId != null && e.pointerId !== gId) return;
+    if (Math.hypot((e.clientX || 0) - gX, (e.clientY || 0) - gY) > GUARD_PX) {
+      gDrag = true;
+      armGuard(GUARD_MS);
+    }
+  }, { passive: true, capture: true });
+  const guardRelease = e => {
+    if (!gDown) return;
+    gDown = false;
+    const now = performance.now();
+    const wasDrag = gDrag || (gDownInYt && now - gDownT > LONG_PRESS);
+    gDrag = false; gId = null;
+    if (wasDrag) {
+      armGuard(GUARD_MS);
+      if (e && e.cancelable && e.type === "pointerup") { try { e.preventDefault(); } catch (_) {} }
+    }
+    gDownInYt = false;
+  };
+  addEventListener("pointerup", guardRelease, true);
+  addEventListener("pointerup", e => { if (performance.now() <= guardUntil && e.cancelable) { try { e.preventDefault(); } catch (_) {} } }, true);
+  addEventListener("pointercancel", e => { if (gDown) { gDown = false; if (gDrag || gDownInYt) armGuard(GUARD_MS); gDrag = false; gId = null; gDownInYt = false; } }, true);
+  addEventListener("mouseup", e => {
+    if (performance.now() <= guardUntil) { if (e.cancelable) { try { e.preventDefault(); } catch (_) {} } }
+  }, true);
+  const swallow = e => {
+    if (performance.now() > guardUntil && performance.now() > blockClickUntil) return;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  };
+  addEventListener("click", swallow, true);
+  addEventListener("auxclick", swallow, true);
+  addEventListener("dblclick", swallow, true);
+  addEventListener("contextmenu", e => { if (performance.now() <= guardUntil) swallow(e); }, true);
+
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
   const whoosh = () => {
@@ -547,7 +622,6 @@ const setBidiText = (el, text, arClass) => {
     downT = performance.now();
     dragMoved = false; clickOk = false; vel = 0; dragLastT = downT;
     lastInteract = downT; holdUntil = 0;
-    blockClickUntil = 0;
     ytDragClear && clearTimeout(ytDragClear);
     window.__ytDrag = true;                       /* exposed flag: pointer is down on the helix stage */
     if (document.body) document.body.classList.add("yt-dragging");
@@ -597,7 +671,8 @@ const setBidiText = (el, text, arClass) => {
     clickOk = !cancelled && !dragMoved && dist < 5 && (now - downT) <= 300;
     if (!clickOk) blockClickUntil = now + 420;    /* swallow the post-drag click wherever Firefox sends it */
     if (document.body) document.body.classList.remove("yt-dragging");
-    ytDragClear = setTimeout(() => { window.__ytDrag = false; }, 450);
+    if (!clickOk) armGuard(GUARD_MS);             /* helix6: global 500ms click guard + keep yt-dragging for other handlers */
+    ytDragClear = setTimeout(() => { if (!window.__ytGuard || !window.__ytGuard()) window.__ytDrag = false; }, 450);
     if (dragMoved) supUntil = now + 380;
     if (cancelled || now - dragLastT > 130) vel = 0;
     if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
@@ -618,9 +693,9 @@ const setBidiText = (el, text, arClass) => {
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     }
   }, true);
-  /* window capture (fires before every document/window bubble listener, page-flight's included) */
+  /* helix6: the old per-stage click gate is folded into the global guard above (window capture, runs before
+     page-flight's document listener). Kept only to block the post-drag click on the cards themselves. */
   addEventListener("click", e => {
-    if (e.detail === 0) return;                   /* keyboard activation (Enter/Space) always allowed */
     if (performance.now() > blockClickUntil) return;
     if (e.preventDefault) e.preventDefault();
     if (e.stopPropagation) e.stopPropagation();

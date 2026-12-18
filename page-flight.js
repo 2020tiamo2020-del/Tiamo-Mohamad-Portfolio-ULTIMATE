@@ -319,8 +319,13 @@
   };
   addEventListener("resize", onResize); addEventListener("orientationchange", () => setTimeout(onResize, 120));
   document.addEventListener("keydown", e => { if (busy && (e.key === "Escape" || e.key === " " || e.key === "Enter")) { e.preventDefault(); skip(); } }, true);
+  /* helix6: remember whether the current press started inside the YouTube helix — a click that arrives on
+     #scrollOrbit after a drag on the helix is never the visitor's click on the flight button. */
+  let pfDownInYt = false;
+  document.addEventListener("pointerdown", e => { pfDownInYt = !!(e.target && e.target.closest && e.target.closest("#youtube")); }, true);
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("#scrollOrbit"); if (!b) return;
+    if (pfDownInYt || window.__ytDrag || document.body.classList.contains("yt-dragging") || (window.__ytGuard && window.__ytGuard()) || performance.now() < (window.__ytGuardUntil || 0)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (busy) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (reduce.matches) return;
     if (start(b.classList.contains("is-up"))) { e.preventDefault(); e.stopImmediatePropagation(); }       // not ready / no WebGL2: the normal smooth scroll runs
