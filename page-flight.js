@@ -67,14 +67,8 @@
     const ar = document.documentElement.dir === "rtl" && assets.ar, fr = assets.m.frames;
     return { m: ar ? Object.assign({}, assets.m, { frames: fr.map(f => ar.byName[f.name] ? Object.assign({}, f, ar.byName[f.name]) : f) }) : assets.m, imgs: assets.imgs.map((im, i) => (ar && ar.imgs[fr[i].name]) || im) };
   };
-  /* lazy: the 900 KB of captures load when the visitor is about to use the flight orb (hover / tap / focus)
-     or shortly after they start scrolling the page — never during the intro or at page load */
-  ["pointerenter", "pointerdown", "touchstart", "focus"].forEach(ev => orb.addEventListener(ev, preload, { passive: true }));
-  let flightScrollWarm = false;
-  addEventListener("scroll", () => {
-    if (flightScrollWarm || document.body.classList.contains("gate-locked")) return;
-    if ((window.scrollY || document.documentElement.scrollTop || 0) > 40) { flightScrollWarm = true; preload(); }
-  }, { passive: true });
+  addEventListener("load", () => setTimeout(preload, 3500));
+  orb.addEventListener("pointerenter", preload, { passive: true });
 
   /* ---------- helpers: canvas textures ---------- */
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };

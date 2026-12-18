@@ -1415,15 +1415,8 @@
       i.src = "images/" + SRC[k] + "?v=1"; IM[k] = i;
     });
   }
+  setTimeout(load, 1200);
   addEventListener("tm:ready", load);
-  /* start the dive pictures only when the gate is ready (or the visitor moves to Enter);
-     they no longer download at 1.2 s while the 5 intro textures are still in flight */
-  (function () {
-    var b = document.getElementById("enterGateBtn");
-    if (!b) return;
-    b.addEventListener("pointerenter", load, { once: true });
-    b.addEventListener("pointerdown", load, { once: true });
-  })();
 
   function speedAt(t) {
     var K = CFG.speed;
