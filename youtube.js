@@ -1,4 +1,4 @@
-/* 05 / YOUTUBE v8 — Gallery Helix (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
+/* 05 / YOUTUBE v9 — Gallery Helix (helix4: bidi-safe titles, emoji-free titles, drag lock-down) (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
    helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
    on the coil and projected by the stage perspective; every visible card is culled/faded so its
    bounding box can never leave the stage box, and the playlist column / active panel have their own
@@ -18,7 +18,7 @@ const VIDEOS = [
   { id: "9cymJKrffgE", pl: "p2", en: "The Last Meeting | An Emotional Short Film", ar: "اللقاء الأخير — فيلم قصير", thumb: "images/yt-v2-1.jpg", dur: "5:37" },
   { id: "bLhs79u_jAI", pl: "p4", en: "AI News in One Minute: Figma, Canva & Kling 4.5", ar: "آخر أخبار الذكاء الاصطناعي في دقيقة", thumb: "images/yt-v4-1.jpg", dur: "1:13" },
   { id: "H-ukVIyi5eQ", pl: "p1", en: "AI Inside Photoshop, Figma & Canva", ar: "الذكاء الاصطناعي جوه فوتوشوب وفيجما وكانفا", thumb: "images/yt-v1-2.jpg", dur: "1:52" },
-  { id: "kSU5X8_yukA", pl: "p4", en: "The Client Who Wants the Impossible 😂", ar: "مش حاسس فيه إحساس 😂 العميل اللي بيطلب مستحيل", thumb: "images/yt-v4-2.jpg", dur: "0:40" },
+  { id: "kSU5X8_yukA", pl: "p4", en: "The Client Who Wants the Impossible", ar: "مش حاسس فيه إحساس — العميل اللي بيطلب مستحيل", thumb: "images/yt-v4-2.jpg", dur: "0:40" },
   { id: "LV2TiBB8U1I", pl: "p1", en: "Midjourney 9 Is Now the Default — 4K & Live Preview", ar: "ميدجورني 9 بقى الافتراضي — 4K ومعاينة حية", thumb: "images/yt-v1-1.jpg", dur: "0:52" },
   { id: "7Ualjvdefdo", pl: "p1", en: "Claude for Free — Settings, Files & Connectors", ar: "كلود مجاناً — أقصى استفادة", thumb: "images/yt-v1-3.jpg", dur: "7:05" },
   { id: "2iV6hFCumcQ", pl: "p4", en: "Google Is Free? So How Does It Make Money?", ar: "جوجل ببلاش؟ طب بتكسب منين!", thumb: "images/yt-v4-3.jpg", dur: "0:57" },
@@ -41,6 +41,31 @@ const VIDEOS = [
   { id: "wFAUHjTTHwg", pl: "p1", en: "JPG vs PNG vs SVG — Which Format?", ar: "JPG أم PNG أم SVG؟", thumb: "images/yt-v1-12.jpg", dur: "0:54" },
   { id: "22G7hGoUPAA", pl: "p1", en: "Why Your Design Looks Amateur — 3 Font Mistakes", ar: "ليه تصميمك شكله هاوي؟ 3 أخطاء في الخطوط", thumb: "images/yt-v1-13.jpg", dur: "0:30" }
 ];
+
+/* ---------- title hygiene: strip emoji/pictographs, render Arabic + Latin with correct bidi ----------
+   YouTube titles mix Arabic with Latin tokens (Midjourney, 4K, AI, —). A bare string inside an LTR/RTL
+   parent lets the browser reorder those tokens ("4 — ي ضارتفالا ..."). Every title now goes through
+   setBidiText(): emoji/pictographs are stripped, Arabic lines get dir="rtl" + lang="ar" and every
+   contiguous Latin/digit run is isolated in <bdi> so numbers/words keep their order. */
+const EMOJI_RE = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{So}\u2022\uFE0F\uFE0E\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu;
+const cleanTitle = s => String(s == null ? "" : s).replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").replace(/\u00A0/g, " ").trim();
+VIDEOS.forEach(v => { v.en = cleanTitle(v.en); v.ar = cleanTitle(v.ar); });
+const AR_CHAR = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escHTML = s => String(s).replace(/[&<>"']/g, c => ESC_MAP[c]);
+const bdiTextHTML = s => String(s).split(/([A-Za-z0-9][A-Za-z0-9 &+.'\-\/:]*[A-Za-z0-9]|[A-Za-z0-9])/g)
+  .map((part, i) => (i % 2 ? "<bdi>" + escHTML(part) + "</bdi>" : escHTML(part))).join("");
+const setBidiText = (el, text, arClass) => {
+  if (!el) return "";
+  const t = cleanTitle(text);
+  const isAr = AR_CHAR.test(t);
+  el.setAttribute("dir", isAr ? "rtl" : "ltr");
+  el.setAttribute("lang", isAr ? "ar" : "en");
+  if (arClass) el.classList.toggle(arClass, isAr);
+  if (isAr) el.innerHTML = bdiTextHTML(t);
+  else el.textContent = t;
+  return t;
+};
 
 (() => {
   "use strict";
@@ -134,6 +159,8 @@ const VIDEOS = [
     el.rel = "noopener noreferrer";
     el.tabIndex = -1;
     el.draggable = false;
+    el.setAttribute("draggable", "false");
+    el.addEventListener("dragstart", e => e.preventDefault());
     el.style.visibility = "hidden";
     el.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
     ring.appendChild(el);
@@ -155,6 +182,7 @@ const VIDEOS = [
   let vel = 0, tween = null, swap = null, swapFade = 1, pendingList = null;
   let lastInteract = 0, holdUntil = 0;
   let dragging = false, dragId = null, sx = 0, sy = 0, lx = 0, dragMoved = false, dragLastT = 0, supUntil = 0;
+  let downX = 0, downY = 0, downT = 0, lastPX = 0, lastPY = 0, clickOk = true;
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
@@ -221,8 +249,7 @@ const VIDEOS = [
     s.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
     s.el.classList.add("yt-" + v.pl);
     const l = lang();
-    const tMain = l === "ar" ? v.ar : v.en;
-    if (s.capEl) s.capEl.textContent = tMain;
+    const tMain = setBidiText(s.capEl, l === "ar" ? v.ar : v.en);
     if (s.durEl) s.durEl.textContent = v.dur || "";
     s.el.setAttribute("aria-label", tMain + (v.dur ? " — " + v.dur : ""));
     s.img.alt = tMain;
@@ -231,8 +258,8 @@ const VIDEOS = [
   const updateActivePanel = (v, vidI) => {
     if (!v) return;
     const l = lang();
-    if (actT1) actT1.textContent = l === "ar" ? v.ar : v.en;
-    if (actT2) actT2.textContent = l === "ar" ? v.en : v.ar;
+    setBidiText(actT1, l === "ar" ? v.ar : v.en, "yt-act-t1-ar");
+    setBidiText(actT2, l === "ar" ? v.en : v.ar, "yt-act-t2-ar");
     if (actPl) actPl.textContent = PL[v.pl][l];
     if (actDur) actDur.textContent = v.dur || "";
     const href = "https://www.youtube.com/watch?v=" + v.id;
@@ -483,29 +510,48 @@ const VIDEOS = [
     kick();
   };
 
-  /* pointer drag anywhere over the stage + inertia (touch keeps vertical page scroll) */
+  /* pointer drag anywhere over the stage + inertia (touch keeps vertical page scroll).
+     Hardened against the "strange" drag behaviour: no native link/image drag, no text selection, no
+     click after a drag (or after a cancelled vertical drag), pointer capture on the stage, page-level
+     handlers shielded, and hover/cursor state cleaned up on drag end. */
   const stepPx = () => clamp(geom.cw * 0.66, 78, 150);
+  const insideStage = (x, y) => {
+    const r = stage.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const clearHoverState = () => {
+    for (let i = 0; i < POOL; i++) {
+      const s = slots[i];
+      if (s.el.classList.contains("is-hover")) s.el.classList.remove("is-hover");
+      s.tlift = 0;
+    }
+    hoverSlot = null;
+  };
   const dragStart = e => {
     if (reduce) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (e.target && e.target.closest && e.target.closest("button")) return;
     tween = null;
     dragging = true; dragId = e.pointerId;
-    sx = lx = e.clientX; sy = e.clientY;
-    dragMoved = false; vel = 0; dragLastT = performance.now();
-    lastInteract = performance.now(); holdUntil = 0;
+    downX = sx = lx = lastPX = e.clientX; downY = sy = lastPY = e.clientY;
+    downT = performance.now();
+    dragMoved = false; clickOk = false; vel = 0; dragLastT = downT;
+    lastInteract = downT; holdUntil = 0;
+    if (e.stopPropagation) e.stopPropagation();   /* keep page-level drag/scroll handlers out of the stage */
   };
   const dragMove = e => {
     if (!dragging || e.pointerId !== dragId) return;
+    lastPX = e.clientX; lastPY = e.clientY;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!dragMoved) {
-      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.2) { dragEnd(true); return; }
+      if (Math.hypot(dx, dy) < 5) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.2) { dragEnd(true); return; }   /* vertical gesture: page scroll, not a card click */
       dragMoved = true;
+      clearHoverState();
       stage.classList.add("is-drag");
       stageWrap.classList.add("is-dragged");
       root.classList.add("yt-drag");
-      try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      try { stage.setPointerCapture(e.pointerId); } catch (_) { try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {} }
       lastInteract = performance.now();
       advance(-dx / stepPx());
       lx = e.clientX; dragLastT = performance.now();
@@ -519,32 +565,47 @@ const VIDEOS = [
       lx = e.clientX; dragLastT = now; lastInteract = now;
     }
     if (e.cancelable) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
   };
   const dragEnd = cancelled => {
     if (!dragging) return;
+    const now = performance.now();
     dragging = false;
     dragId = null;
     stage.classList.remove("is-drag");
     root.classList.remove("yt-drag");
-    if (dragMoved) supUntil = performance.now() + 340;
-    if (cancelled || performance.now() - dragLastT > 130) vel = 0;
+    clearHoverState();
+    /* native hand cursor: only keep the custom cursor hidden while the pointer is still over the stage */
+    if (!reduce && !cancelled && insideStage(lastPX, lastPY)) root.classList.add("yt-hand");
+    else root.classList.remove("yt-hand");
+    const dist = Math.hypot((lastPX || downX) - downX, (lastPY || downY) - downY);
+    clickOk = !cancelled && !dragMoved && dist < 5 && (now - downT) <= 300;
+    if (dragMoved) supUntil = now + 380;
+    if (cancelled || now - dragLastT > 130) vel = 0;
     if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
-    lastInteract = performance.now();
+    lastInteract = now;
   };
-  stageWrap.addEventListener("pointerdown", dragStart);
-  addEventListener("pointermove", dragMove, { passive: false });
-  addEventListener("pointerup", () => dragEnd(false));
-  addEventListener("pointercancel", () => dragEnd(true));
+  stageWrap.addEventListener("pointerdown", dragStart, true);
+  addEventListener("pointermove", dragMove, { passive: false, capture: true });
+  addEventListener("pointerup", e => { if (dragging && (dragId == null || e.pointerId === dragId)) dragEnd(false); }, true);
+  addEventListener("pointercancel", e => { if (dragging && (dragId == null || e.pointerId === dragId)) dragEnd(true); }, true);
   addEventListener("blur", () => dragEnd(true));
+  stage.addEventListener("lostpointercapture", () => { if (dragging) dragEnd(true); });
   stageWrap.addEventListener("click", e => {
-    if (performance.now() < supUntil && e.target && e.target.closest && e.target.closest(".yt-hcard")) {
+    if (e.detail === 0) return;                       /* keyboard activation (Enter on a focused card) is always allowed */
+    const card = e.target && e.target.closest && e.target.closest(".yt-hcard");
+    if (!card) return;
+    if (dragMoved || !clickOk || performance.now() < supUntil) {
       e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     }
   }, true);
-  stageWrap.addEventListener("dragstart", e => e.preventDefault());
+  const killDrag = e => { e.preventDefault(); e.stopPropagation(); };
+  stageWrap.addEventListener("dragstart", killDrag, true);
+  stageWrap.addEventListener("selectstart", e => e.preventDefault());
   /* show the native grab hand over the helix: hide the site's custom dot/ring there (see youtube.css) */
   stage.addEventListener("pointerenter", e => { if (!reduce && e.pointerType !== "touch") root.classList.add("yt-hand"); });
-  stage.addEventListener("pointerleave", () => { root.classList.remove("yt-hand"); });
+  stage.addEventListener("pointerleave", () => { if (!dragging) root.classList.remove("yt-hand"); });
 
   /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
   stageWrap.addEventListener("wheel", e => {
@@ -552,6 +613,7 @@ const VIDEOS = [
     const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
     if (!dx) return;
     e.preventDefault();
+    e.stopPropagation();
     tween = null;
     const k = e.deltaMode === 1 ? 32 : 1;
     const d = clamp(dx * k, -160, 160);
@@ -559,7 +621,7 @@ const VIDEOS = [
     vel = clamp(-d * 0.00005, -3, 3);
     lastInteract = performance.now(); holdUntil = 0;
     kick();
-  }, { passive: false });
+  }, { passive: false, capture: true });
 
   /* keyboard prev/next on the focused stage */
   stage.addEventListener("keydown", e => {
@@ -576,7 +638,7 @@ const VIDEOS = [
   slots.forEach(s => {
     s.el.addEventListener("pointerenter", () => {
       if (reduce) { if (s.vid && !s.el.classList.contains("is-off")) setActive(s); return; }
-      if (s.hidden) return;
+      if (s.hidden || dragging) return;
       hoverSlot = s;
       s.el.classList.add("is-hover");
       s.tlift = 1;
@@ -640,7 +702,7 @@ const VIDEOS = [
       if (cn) { const v = cn.getAttribute(l === "ar" ? "data-ar" : "data-en"); if (v) cn.textContent = v; }
     });
     app.querySelectorAll("[data-en][data-ar]").forEach(el => {
-      if (el.classList.contains("yt-cn")) return;
+      if (el.classList.contains("yt-cn") || el === actT1 || el === actT2) return;
       const v = el.getAttribute(l === "ar" ? "data-ar" : "data-en");
       if (v != null) el.textContent = v;
     });
@@ -648,8 +710,7 @@ const VIDEOS = [
     for (let i = 0; i < POOL; i++) {
       const s = slots[i];
       if (!s.vid) continue;
-      const tMain = l === "ar" ? s.vid.ar : s.vid.en;
-      if (s.capEl) s.capEl.textContent = tMain;
+      const tMain = setBidiText(s.capEl, l === "ar" ? s.vid.ar : s.vid.en);
       s.el.setAttribute("aria-label", tMain + (s.vid.dur ? " — " + s.vid.dur : ""));
       s.img.alt = tMain;
     }
