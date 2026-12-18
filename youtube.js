@@ -1,13 +1,15 @@
-/* 05 / YOUTUBE v11 — Gallery Helix (helix7: pointer drag removed completely — side arrows, horizontal
-   mouse wheel / trackpad, keyboard arrows, hover and a plain click to watch; the site's normal cursor;
-   posters load only after the intro gate and near the viewport) (fixed geometry, clipped stage; calm
+/* 05 / YOUTUBE v12 — Gallery Helix (helix8: pointer drag stays removed; the mouse wheel over the stage
+   now turns the ribbon — vertical wheel = prev/next, horizontal trackpad + shift+wheel nudge, page
+   scroll is held over the stage and works normally outside it; side arrows, keyboard arrows, hover
+   and a plain click to watch; the site's normal cursor; posters load only after the intro gate and
+   near the viewport) (fixed geometry, clipped stage; calm
    dwell rotation; melting bg edges): 25 posters on an endless vertical
    helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
    on the coil and projected by the stage perspective; every visible card is culled/faded so its
    bounding box can never leave the stage box, and the playlist column / active panel have their own
    reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon turns, cards
    leaving the hidden end are recycled with the next video. Playlist filter (All + 4), active panel,
-   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), side arrows, horizontal wheel/trackpad nudge, keyboard arrows,
+   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), side arrows, mouse wheel / trackpad nudge, keyboard arrows,
    position indicator, navigation hint chip, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
    nav/side-rail veil transition (tick-click.wav for rail, playNavSound for nav), red dock mark. */
 
@@ -508,17 +510,27 @@ const setBidiText = (el, text, arClass) => {
     kick();
   };
 
-  /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
+  /* mouse wheel / trackpad over the stage turns the ribbon: vertical wheel = prev/next (down = next,
+     up = prev), horizontal trackpad = nudge, shift+wheel = nudge; the page scroll is held while the
+     pointer is over the stage (capture listener on the wrap, so cards/arrows/overlays are included)
+     and a wheel outside the stage scrolls the page normally. Reduced-motion grid keeps page scroll. */
   stageWrap.addEventListener("wheel", e => {
     if (e.stopPropagation) e.stopPropagation();    /* a wheel on the stage never reaches page-level flight/scroll hooks */
     if (reduce) return;
-    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-    if (!dx) return;                               /* vertical wheel: default page scroll continues untouched */
+    const k = e.deltaMode === 1 ? 32 : 1;          /* Firefox lines mode → px-like steps */
+    const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    const dx = horiz ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+    const dy = dx ? 0 : e.deltaY;
+    if (!dx && !dy) return;
     e.preventDefault();
     tween = null;
-    const k = e.deltaMode === 1 ? 32 : 1;
-    const d = clamp(dx * k, -160, 160);
-    advance(-d * 0.004);
+    if (dx) {
+      const d = clamp(dx * k, -160, 160);
+      advance(-d * 0.004);
+    } else {
+      const d = clamp(dy * k, -160, 160);
+      advance(d * 0.004);                          /* wheel down (deltaY > 0) = next video */
+    }
     lastInteract = performance.now(); holdUntil = 0;
     kick();
   }, { passive: false, capture: true });
