@@ -1,11 +1,14 @@
-/* 05 / YOUTUBE v10 — Gallery Helix (helix5: drag never clicks through to page buttons/flight; posters load only after the intro gate and near the viewport) (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
+/* 05 / YOUTUBE v11 — Gallery Helix (helix7: pointer drag removed completely — side arrows, horizontal
+   mouse wheel / trackpad, keyboard arrows, hover and a plain click to watch; the site's normal cursor;
+   posters load only after the intro gate and near the viewport) (fixed geometry, clipped stage; calm
+   dwell rotation; melting bg edges): 25 posters on an endless vertical
    helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
    on the coil and projected by the stage perspective; every visible card is culled/faded so its
    bounding box can never leave the stage box, and the playlist column / active panel have their own
    reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon turns, cards
    leaving the hidden end are recycled with the next video. Playlist filter (All + 4), active panel,
-   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), drag + inertia, side arrows, wheel, keyboard,
-   position indicator, drag hint, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
+   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), side arrows, horizontal wheel/trackpad nudge, keyboard arrows,
+   position indicator, navigation hint chip, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
    nav/side-rail veil transition (tick-click.wav for rail, playNavSound for nav), red dock mark. */
 
 /* ---------- VIDEO DATA — add a new video by adding ONE line at the TOP (newest first) ----------
@@ -179,91 +182,8 @@ const setBidiText = (el, text, arClass) => {
   let layout = { list: VIDEOS, n: VIDEOS.length, m: Math.min(POOL, VIDEOS.length), dphi: DPHI };
   let activeSlot = null, hoverSlot = null;
   let running = false, rafId = 0, lastT = 0, inView = true;
-  let vel = 0, tween = null, swap = null, swapFade = 1, pendingList = null;
+  let tween = null, swap = null, swapFade = 1, pendingList = null;
   let lastInteract = 0, holdUntil = 0;
-  let dragging = false, dragId = null, sx = 0, sy = 0, lx = 0, dragMoved = false, dragLastT = 0, supUntil = 0;
-  let downX = 0, downY = 0, downT = 0, lastPX = 0, lastPY = 0, clickOk = true;
-  /* helix5: a click synthesised by a pointer gesture that started on the stage is never allowed to reach
-     anything outside it. Firefox (the owner's browser) dispatches the post-drag click to the element under
-     the pointer at release (ignoring pointer capture) — releasing a helix drag over the fixed #scrollOrbit
-     flight button started the page-flight scene. This window-capture gate (runs before page-flight's
-     document-capture listener) swallows any such click. */
-  let blockClickUntil = 0, ytDragClear = 0;
-
-  /* helix6 — GLOBAL DRAG GUARD (independent of the stage handlers above).
-     Any pointer gesture that starts inside #youtube and travels more than 8px is a DRAG, never a click:
-     when it is released (pointerup / pointercancel / mouseup) the guard is armed for 500ms and every
-     click / auxclick / dblclick that arrives ANYWHERE on the page is swallowed at window-capture level —
-     before page-flight's document-capture listener, before the #scrollOrbit handler, before nav-dock
-     items, the logo, chips, arrows, links, anything. Programmatic clicks (element.click(), detail 0) are
-     swallowed too while the guard is armed, and the default action of the release (mouseup/pointerup) is
-     cancelled where the browser allows it. State is exposed on window for other scripts:
-       window.__ytDrag          true from pointerdown inside #youtube until 450ms after release
-       window.__ytGuardUntil    performance.now() timestamp the click guard runs to
-       window.__ytGuard()       true while the guard is armed
-       window.__ytLastDownInYt  performance.now() of the last pointerdown that started inside #youtube
-     Clean clicks keep working: a press that moves <= 8px and lasts <= 300ms never arms the guard. */
-  const GUARD_MS = 500, GUARD_PX = 8, LONG_PRESS = 300;
-  let guardUntil = 0;
-  let gDown = false, gDrag = false, gId = null, gX = 0, gY = 0, gDownT = 0, gDownInYt = false, gGuardClear = 0;
-  window.__ytGuardUntil = 0;
-  window.__ytLastDownInYt = 0;
-  window.__ytGuard = () => performance.now() <= guardUntil;
-  const inYt = t => !!(t && ((t.closest && t.closest("#youtube")) || t === sec || (sec.contains && sec.contains(t))));
-  const armGuard = ms => {
-    const until = performance.now() + (ms == null ? GUARD_MS : ms);
-    if (until > guardUntil) guardUntil = until;
-    window.__ytGuardUntil = guardUntil;
-    window.__ytDrag = true;
-    if (document.body) document.body.classList.add("yt-dragging");
-    if (gGuardClear) clearTimeout(gGuardClear);
-    gGuardClear = setTimeout(() => {
-      if (performance.now() >= guardUntil) { window.__ytDrag = false; if (document.body) document.body.classList.remove("yt-dragging"); }
-    }, GUARD_MS + 30);
-  };
-  addEventListener("pointerdown", e => {
-    gDown = true; gDrag = false;
-    gId = e.pointerId == null ? null : e.pointerId;
-    gX = e.clientX || 0; gY = e.clientY || 0; gDownT = performance.now();
-    gDownInYt = inYt(e.target);
-    if (gDownInYt) window.__ytLastDownInYt = gDownT;
-  }, true);
-  addEventListener("pointermove", e => {
-    if (!gDown) return;
-    if (gId != null && e.pointerId != null && e.pointerId !== gId) return;
-    if (Math.hypot((e.clientX || 0) - gX, (e.clientY || 0) - gY) > GUARD_PX) {
-      gDrag = true;
-      armGuard(GUARD_MS);
-    }
-  }, { passive: true, capture: true });
-  const guardRelease = e => {
-    if (!gDown) return;
-    gDown = false;
-    const now = performance.now();
-    const wasDrag = gDrag || (gDownInYt && now - gDownT > LONG_PRESS);
-    gDrag = false; gId = null;
-    if (wasDrag) {
-      armGuard(GUARD_MS);
-      if (e && e.cancelable && e.type === "pointerup") { try { e.preventDefault(); } catch (_) {} }
-    }
-    gDownInYt = false;
-  };
-  addEventListener("pointerup", guardRelease, true);
-  addEventListener("pointerup", e => { if (performance.now() <= guardUntil && e.cancelable) { try { e.preventDefault(); } catch (_) {} } }, true);
-  addEventListener("pointercancel", e => { if (gDown) { gDown = false; if (gDrag || gDownInYt) armGuard(GUARD_MS); gDrag = false; gId = null; gDownInYt = false; } }, true);
-  addEventListener("mouseup", e => {
-    if (performance.now() <= guardUntil) { if (e.cancelable) { try { e.preventDefault(); } catch (_) {} } }
-  }, true);
-  const swallow = e => {
-    if (performance.now() > guardUntil && performance.now() > blockClickUntil) return;
-    if (e.preventDefault) e.preventDefault();
-    if (e.stopPropagation) e.stopPropagation();
-    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-  };
-  addEventListener("click", swallow, true);
-  addEventListener("auxclick", swallow, true);
-  addEventListener("dblclick", swallow, true);
-  addEventListener("contextmenu", e => { if (performance.now() <= guardUntil) swallow(e); }, true);
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
@@ -476,7 +396,7 @@ const setBidiText = (el, text, arClass) => {
     const m = Math.min(POOL, n);
     const arc = n <= 2;                         /* a 2-video playlist: show both posters as a fixed fan */
     layout = { list: list, n: n, m: m, dphi: arc ? DPHI_SMALL : DPHI, arc: arc };
-    tween = null; vel = 0;
+    tween = null;
     if (!opts.keepFade) swapFade = 1;
     if (reduce) { applyReduceList(); return; }
     if (activeSlot) { activeSlot.el.classList.remove("is-active"); }
@@ -547,16 +467,10 @@ const setBidiText = (el, text, arClass) => {
       dp = applied - tween.applied;
       tween.applied = applied;
       if (k >= 1) tween = null;
-    } else if (!dragging) {
-      if (Math.abs(vel) > 0.003) {
-        dp += vel * dt;
-        vel *= Math.exp(-dt * 3.0);
-      } else vel = 0;
-      if (inView && !layout.arc && now > holdUntil && now - lastInteract > 1500) {
-        const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
-        const dwell = layout.arc ? 1 : 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
-        dp += tps * dwell * (hoverSlot ? HOVER_SLOW : 1) * dt;
-      }
+    } else if (inView && !layout.arc && now > holdUntil && now - lastInteract > 1500) {
+      const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
+      const dwell = 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
+      dp += tps * dwell * (hoverSlot ? HOVER_SLOW : 1) * dt;
     }
     if (dp) advance(dp);
     renderScene();
@@ -591,122 +505,8 @@ const setBidiText = (el, text, arClass) => {
     }
     tween = null;
     tween = { t0: performance.now(), dur: 420, delta: dir > 0 ? 1 : -1, applied: 0 };
-    vel = 0;
     kick();
   };
-
-  /* pointer drag anywhere over the stage + inertia (touch keeps vertical page scroll).
-     Hardened against the "strange" drag behaviour: no native link/image drag, no text selection, no
-     click after a drag (or after a cancelled vertical drag), pointer capture on the stage, page-level
-     handlers shielded, and hover/cursor state cleaned up on drag end. */
-  const stepPx = () => clamp(geom.cw * 0.66, 78, 150);
-  const insideStage = (x, y) => {
-    const r = stage.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  };
-  const clearHoverState = () => {
-    for (let i = 0; i < POOL; i++) {
-      const s = slots[i];
-      if (s.el.classList.contains("is-hover")) s.el.classList.remove("is-hover");
-      s.tlift = 0;
-    }
-    hoverSlot = null;
-  };
-  const dragStart = e => {
-    if (reduce) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (e.target && e.target.closest && e.target.closest("button")) return;
-    tween = null;
-    dragging = true; dragId = e.pointerId;
-    downX = sx = lx = lastPX = e.clientX; downY = sy = lastPY = e.clientY;
-    downT = performance.now();
-    dragMoved = false; clickOk = false; vel = 0; dragLastT = downT;
-    lastInteract = downT; holdUntil = 0;
-    ytDragClear && clearTimeout(ytDragClear);
-    window.__ytDrag = true;                       /* exposed flag: pointer is down on the helix stage */
-    if (document.body) document.body.classList.add("yt-dragging");
-    if (e.stopPropagation) e.stopPropagation();   /* keep page-level drag/scroll handlers out of the stage */
-  };
-  const dragMove = e => {
-    if (!dragging || e.pointerId !== dragId) return;
-    lastPX = e.clientX; lastPY = e.clientY;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!dragMoved) {
-      if (Math.hypot(dx, dy) < 5) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.2) { dragEnd(true); return; }   /* vertical gesture: page scroll, not a card click */
-      dragMoved = true;
-      blockClickUntil = performance.now() + 420;
-      clearHoverState();
-      stage.classList.add("is-drag");
-      stageWrap.classList.add("is-dragged");
-      root.classList.add("yt-drag");
-      try { stage.setPointerCapture(e.pointerId); } catch (_) { try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {} }
-      lastInteract = performance.now();
-      advance(-dx / stepPx());
-      lx = e.clientX; dragLastT = performance.now();
-    } else {
-      const now = performance.now();
-      const dtm = Math.max(1, now - dragLastT);
-      const dxs = e.clientX - lx;
-      const dpMove = -dxs / stepPx();
-      advance(dpMove);
-      vel = clamp(dpMove / (dtm / 1000), -6, 6);
-      lx = e.clientX; dragLastT = now; lastInteract = now;
-    }
-    if (e.cancelable) e.preventDefault();
-    if (e.stopPropagation) e.stopPropagation();
-  };
-  const dragEnd = cancelled => {
-    if (!dragging) return;
-    const now = performance.now();
-    dragging = false;
-    dragId = null;
-    stage.classList.remove("is-drag");
-    root.classList.remove("yt-drag");
-    clearHoverState();
-    /* native hand cursor: only keep the custom cursor hidden while the pointer is still over the stage */
-    if (!reduce && !cancelled && insideStage(lastPX, lastPY)) root.classList.add("yt-hand");
-    else root.classList.remove("yt-hand");
-    const dist = Math.hypot((lastPX || downX) - downX, (lastPY || downY) - downY);
-    clickOk = !cancelled && !dragMoved && dist < 5 && (now - downT) <= 300;
-    if (!clickOk) blockClickUntil = now + 420;    /* swallow the post-drag click wherever Firefox sends it */
-    if (document.body) document.body.classList.remove("yt-dragging");
-    if (!clickOk) armGuard(GUARD_MS);             /* helix6: global 500ms click guard + keep yt-dragging for other handlers */
-    ytDragClear = setTimeout(() => { if (!window.__ytGuard || !window.__ytGuard()) window.__ytDrag = false; }, 450);
-    if (dragMoved) supUntil = now + 380;
-    if (cancelled || now - dragLastT > 130) vel = 0;
-    if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
-    lastInteract = now;
-  };
-  stageWrap.addEventListener("pointerdown", dragStart, true);
-  addEventListener("pointermove", dragMove, { passive: false, capture: true });
-  addEventListener("pointerup", e => { if (dragging && (dragId == null || e.pointerId === dragId)) dragEnd(false); }, true);
-  addEventListener("pointercancel", e => { if (dragging && (dragId == null || e.pointerId === dragId)) dragEnd(true); }, true);
-  addEventListener("blur", () => dragEnd(true));
-  stage.addEventListener("lostpointercapture", () => { if (dragging) dragEnd(true); });
-  stageWrap.addEventListener("click", e => {
-    if (e.detail === 0) return;                       /* keyboard activation (Enter on a focused card) is always allowed */
-    const card = e.target && e.target.closest && e.target.closest(".yt-hcard");
-    if (!card) return;
-    if (dragMoved || !clickOk || performance.now() < supUntil) {
-      e.preventDefault(); e.stopPropagation();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-    }
-  }, true);
-  /* helix6: the old per-stage click gate is folded into the global guard above (window capture, runs before
-     page-flight's document listener). Kept only to block the post-drag click on the cards themselves. */
-  addEventListener("click", e => {
-    if (performance.now() > blockClickUntil) return;
-    if (e.preventDefault) e.preventDefault();
-    if (e.stopPropagation) e.stopPropagation();
-    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-  }, true);
-  const killDrag = e => { e.preventDefault(); e.stopPropagation(); };
-  stageWrap.addEventListener("dragstart", killDrag, true);
-  stageWrap.addEventListener("selectstart", e => e.preventDefault());
-  /* show the native grab hand over the helix: hide the site's custom dot/ring there (see youtube.css) */
-  stage.addEventListener("pointerenter", e => { if (!reduce && e.pointerType !== "touch") root.classList.add("yt-hand"); });
-  stage.addEventListener("pointerleave", () => { if (!dragging) root.classList.remove("yt-hand"); });
 
   /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
   stageWrap.addEventListener("wheel", e => {
@@ -719,7 +519,6 @@ const setBidiText = (el, text, arClass) => {
     const k = e.deltaMode === 1 ? 32 : 1;
     const d = clamp(dx * k, -160, 160);
     advance(-d * 0.004);
-    vel = clamp(-d * 0.00005, -3, 3);
     lastInteract = performance.now(); holdUntil = 0;
     kick();
   }, { passive: false, capture: true });
@@ -739,7 +538,7 @@ const setBidiText = (el, text, arClass) => {
   slots.forEach(s => {
     s.el.addEventListener("pointerenter", () => {
       if (reduce) { if (s.vid && !s.el.classList.contains("is-off")) setActive(s); return; }
-      if (s.hidden || dragging) return;
+      if (s.hidden) return;
       hoverSlot = s;
       s.el.classList.add("is-hover");
       s.tlift = 1;
@@ -769,7 +568,7 @@ const setBidiText = (el, text, arClass) => {
     if (ctNum) ctNum.textContent = String(list.length);
     preloadAround(list, 0, 10, 2);
     if (opts && opts.sound) whoosh();
-    lastInteract = performance.now(); vel = 0; tween = null; holdUntil = 0;
+    lastInteract = performance.now(); tween = null; holdUntil = 0;
     if (reduce) { applyList(list); return; }
     if (swap) { swap = null; }
     pendingList = list;
@@ -788,8 +587,8 @@ const setBidiText = (el, text, arClass) => {
 
   /* labels + active panel follow the page language */
   const LAB = {
-    en: { index: "YouTube playlists", stage: "YouTube video ribbon — drag to rotate, arrow keys to move, Enter to open", prev: "Previous video", next: "Next video" },
-    ar: { index: "قوائم تشغيل يوتيوب", stage: "شريط فيديوهات يوتيوب — اسحب للدوران، الأسهم للتنقل، Enter للفتح", prev: "الفيديو السابق", next: "الفيديو التالي" }
+    en: { index: "YouTube playlists", stage: "YouTube video ribbon — use the side arrows, the mouse wheel or the arrow keys to move, Enter to open", prev: "Previous video", next: "Next video" },
+    ar: { index: "قوائم تشغيل يوتيوب", stage: "شريط فيديوهات يوتيوب — استخدم الأسهم أو عجلة الماوس أو أزرار الكيبورد للتنقل، Enter للفتح", prev: "الفيديو السابق", next: "الفيديو التالي" }
   };
   const syncLang = () => {
     const l = lang();
@@ -883,7 +682,6 @@ const setBidiText = (el, text, arClass) => {
 
   const applyReduce = () => {
     reduce = mqReduce.matches;
-    root.classList.remove("yt-hand", "yt-drag");
     app.classList.toggle("yt-reduce", reduce);
     swap = null; swapFade = 1;
     if (reduce) {

@@ -1,4 +1,4 @@
-/* 05 / YOUTUBE — Gallery Helix v9 (helix4: bidi-safe titles, clamped 2-line panel/captions, drag lock-down):
+/* 05 / YOUTUBE — Gallery Helix v11 (helix7: pointer drag removed, site's normal cursor, bidi-safe titles, clamped 2-line panel/captions):
    the coil lives in its own clipped, masked 3D stage box.
    Layout: playlists column (start side) | stage | active-video panel (end side). Cards are screen-parallel
    billboards placed on a vertical helix inside the stage and are culled/faded so no card can ever draw
@@ -53,27 +53,14 @@ html[data-theme="light"] .yt-chip,body.light .yt-chip{background:rgba(20,12,45,.
 .yt-ct-sep{opacity:.5}
 .yt-ct-num{font-size:14px;color:var(--ac);font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(var(--ac-rgb),.4)}
 .yt-hint{font-size:11px;font-weight:600;color:var(--yt-mut);opacity:.85;text-align:end}
-/* stage wrapper holds stage + overlays (arrows, position pill, drag hint) */
+/* stage wrapper holds stage + overlays (arrows, position pill, navigation hint) */
 .yt-stagewrap{position:relative;z-index:4}
 /* THE STAGE: fixed-height clipped box with mask fade at top/bottom/edges; perspective lives here */
-.yt-hstage{position:relative;height:clamp(500px,68vh,640px);overflow:hidden;border-radius:26px;isolation:isolate;perspective:1600px;perspective-origin:50% 50%;touch-action:pan-y;overscroll-behavior-x:contain;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none;background:radial-gradient(ellipse 54% 60% at 50% 50%,rgba(var(--ac-rgb),.18),transparent 72%),radial-gradient(ellipse 80% 22% at 50% 92%,rgba(var(--ac-rgb),.10),transparent 72%);-webkit-mask-image:radial-gradient(ellipse 76% 86% at 50% 50%,#000 62%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(ellipse 76% 86% at 50% 50%,#000 62%,rgba(0,0,0,0) 100%);transition:background .6s ease}
+.yt-hstage{position:relative;height:clamp(500px,68vh,640px);overflow:hidden;border-radius:26px;isolation:isolate;perspective:1600px;perspective-origin:50% 50%;outline:none;background:radial-gradient(ellipse 54% 60% at 50% 50%,rgba(var(--ac-rgb),.18),transparent 72%),radial-gradient(ellipse 80% 22% at 50% 92%,rgba(var(--ac-rgb),.10),transparent 72%);-webkit-mask-image:radial-gradient(ellipse 76% 86% at 50% 50%,#000 62%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(ellipse 76% 86% at 50% 50%,#000 62%,rgba(0,0,0,0) 100%);transition:background .6s ease}
 .yt-hstage:focus-visible{outline:2px solid rgba(var(--ac-rgb),.85);outline-offset:-4px}
-.yt-hstage.is-drag{cursor:grabbing}
-/* hand cursors over the helix: open hand on the stage, clenched hand while dragging (and over the whole window
-   during a drag so it never flickers when the pointer leaves the stage). Wins over body.has-cursor, which sets
-   cursor:none!important for the site's custom cursor. */
-#ytApp:not(.yt-reduce) .yt-hstage,#ytApp:not(.yt-reduce) .yt-hstage *{cursor:grab}
-#ytApp:not(.yt-reduce) .yt-hstage.is-drag,#ytApp:not(.yt-reduce) .yt-hstage.is-drag *{cursor:grabbing!important}
-html.yt-drag,html.yt-drag body,html.yt-drag body *{cursor:grabbing!important}
-body.has-cursor #ytApp:not(.yt-reduce) .yt-hstage,body.has-cursor #ytApp:not(.yt-reduce) .yt-hstage *{cursor:grab!important}
-body.has-cursor #ytApp:not(.yt-reduce) .yt-hstage.is-drag,body.has-cursor #ytApp:not(.yt-reduce) .yt-hstage.is-drag *{cursor:grabbing!important}
-html.yt-drag body.has-cursor,html.yt-drag body.has-cursor *{cursor:grabbing!important}
-/* hide the site's custom dot/ring over the stage and while dragging so the native grab/grabbing hand is clearly visible */
-html.yt-hand .cursor-dot,html.yt-hand .cursor-ring,html.yt-hand .cursor-glow,html.yt-drag .cursor-dot,html.yt-drag .cursor-ring,html.yt-drag .cursor-glow{opacity:0!important;visibility:hidden!important}
 .yt-hring{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
 /* poster cards: screen-parallel billboards placed in 3D (x,y,z) and projected by the stage perspective */
 #ytApp .yt-hcard,#ytApp .yt-hcard *,#ytApp .yt-hcard img{-webkit-user-drag:none;user-drag:none}
-#ytApp .yt-hstage,#ytApp .yt-hstage *{-webkit-user-select:none;user-select:none}
 .yt-hcard{--pc:#c9a8ff;--pr:201,168,255;position:absolute;left:50%;top:50%;width:var(--hcw,200px);aspect-ratio:16/9;margin-left:calc(var(--hcw,200px) * -0.5);margin-top:calc(var(--hcw,200px) * -0.28125);display:block;border-radius:14px;overflow:hidden;background:#0b0817;border:1px solid rgba(255,255,255,.17);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 22px rgba(var(--pr),.24);text-decoration:none;color:#fff;transform-origin:50% 50%;outline:none;-webkit-tap-highlight-color:transparent;pointer-events:none;visibility:hidden;opacity:0;will-change:transform,opacity;backface-visibility:hidden}
 .yt-p1{--pc:#ff2b3d;--pr:255,43,61}
 .yt-p2{--pc:#8b35ff;--pr:139,53,255}
@@ -91,7 +78,7 @@ html[data-theme="light"] .yt-hcard,body.light .yt-hcard{border-color:rgba(255,25
 .yt-hdur{position:absolute;z-index:3;top:7px;inset-inline-end:7px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.3px;color:#fff;background:rgba(6,4,14,.72);border:1px solid rgba(255,255,255,.2);font-variant-numeric:tabular-nums}
 .yt-hcap{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:24px 10px 8px;font-size:11px;font-weight:700;line-height:1.35;color:#fff;text-align:start;background:linear-gradient(180deg,transparent,rgba(4,3,10,.9));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;word-break:normal;max-width:100%;unicode-bidi:isolate;opacity:0;transform:translateY(6px);transition:opacity .25s ease,transform .25s var(--yt-ease);pointer-events:none}
 .yt-hcard:hover .yt-hcap,.yt-hcard.is-hover .yt-hcap,.yt-hcard:focus-visible .yt-hcap,.yt-hcard.is-active .yt-hcap{opacity:1;transform:none}
-/* stage overlays: prev/next arrows (sides, mid-height), position pill (top centre), drag hint (bottom centre) */
+/* stage overlays: prev/next arrows (sides, mid-height), position pill (top centre), navigation hint (bottom centre) */
 .yt-snav{position:absolute;top:50%;z-index:9;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#fff;border:1px solid rgba(255,255,255,.22);background:rgba(8,6,16,.68);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 26px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12);transform:translateY(-50%);transition:transform .25s var(--yt-ease),border-color .25s,background .25s,box-shadow .25s}
 html[data-theme="light"] .yt-snav,body.light .yt-snav{color:#1b1430;background:rgba(255,255,255,.82);border-color:rgba(20,12,45,.16)}
 .yt-snav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -104,11 +91,11 @@ html[data-theme="light"] .yt-snav,body.light .yt-snav{color:#1b1430;background:r
 .yt-pos b{color:var(--yt-txt);font-size:13px}
 .yt-pos i{font-style:normal;opacity:.55}
 html[data-theme="light"] .yt-pos,body.light .yt-pos{background:rgba(255,255,255,.85);border-color:rgba(20,12,45,.14)}
-.yt-drag{position:absolute;z-index:9;bottom:12px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;background:rgba(8,6,18,.66);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.32);pointer-events:none;transition:opacity .45s ease,transform .45s var(--yt-ease)}
-html[data-theme="light"] .yt-drag,body.light .yt-drag{color:#1b1430;background:rgba(255,255,255,.86);border-color:rgba(20,12,45,.14)}
-.yt-drag-a{display:inline-block;font-size:15px;line-height:1;font-weight:800;animation:ytDragA 1.7s ease-in-out infinite}
-@keyframes ytDragA{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
-.yt-stagewrap.is-dragged .yt-drag{opacity:0;transform:translate(-50%,8px)}
+.yt-navhint{position:absolute;z-index:9;bottom:12px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;max-width:calc(100% - 24px);padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;background:rgba(8,6,18,.66);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.32);pointer-events:none;transition:opacity .45s ease,transform .45s var(--yt-ease)}
+html[data-theme="light"] .yt-navhint,body.light .yt-navhint{color:#1b1430;background:rgba(255,255,255,.86);border-color:rgba(20,12,45,.14)}
+.yt-navhint-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.yt-navhint-a{display:inline-block;font-size:15px;line-height:1;font-weight:800;animation:ytNavA 1.7s ease-in-out infinite}
+@keyframes ytNavA{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 /* active video panel: its own reserved column with its own glass background, above the stage */
 .yt-active{position:relative;z-index:8;align-self:center;display:flex;flex-direction:column;gap:7px;min-width:0;padding:17px 17px 16px;border-radius:20px;border:1px solid var(--yt-line);background:var(--yt-glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 44px rgba(0,0,0,.36)}
 .yt-act-kicker{font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--yt-a)}
@@ -179,24 +166,24 @@ html[data-theme="light"] .yt-drag,body.light .yt-drag{color:#1b1430;background:r
   .yt-snav svg{width:17px;height:17px}
   .yt-sprev{left:5px}.yt-snext{right:5px}
   .yt-pos{top:8px;font-size:11px;padding:4px 10px}
-  .yt-drag{bottom:8px;font-size:11px;padding:6px 11px}
+  .yt-navhint{bottom:8px;font-size:11px;padding:6px 11px}
   .yt-hint{display:none}
   .yt-active{padding:14px;border-radius:18px}
   .yt-act-t1{font-size:15px}
 }
 @media (max-width:900px){.site-header nav{max-height:calc(100vh - 120px);overflow-y:auto;overscroll-behavior:contain}}
 /* reduced motion: static centred grid of posters, no rotation, no auto drift, no stage clipping */
-.yt-reduce .yt-hstage{height:auto;perspective:none;overflow:visible;cursor:default;touch-action:auto;background:none;border-radius:0;-webkit-mask-image:none;mask-image:none}
+.yt-reduce .yt-hstage{height:auto;perspective:none;overflow:visible;background:none;border-radius:0;-webkit-mask-image:none;mask-image:none}
 .yt-reduce .yt-hring{position:static;inset:auto;transform-style:flat;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;pointer-events:auto}
 .yt-reduce .yt-hcard{position:relative;left:auto;top:auto;width:auto;aspect-ratio:16/9;margin:0;transform:none!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;will-change:auto;box-shadow:0 10px 26px rgba(0,0,0,.42),0 0 18px rgba(var(--pr),.2)}
 .yt-reduce .yt-hcard.is-off{display:none}
 .yt-reduce .yt-hcap{opacity:1;transform:none}
 .yt-reduce .yt-hplay{display:none}
-.yt-reduce .yt-snav,.yt-reduce .yt-pos,.yt-reduce .yt-drag{display:none}
+.yt-reduce .yt-snav,.yt-reduce .yt-pos,.yt-reduce .yt-navhint{display:none}
 @media (max-width:700px){.yt-reduce .yt-hring{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}}
 @media (prefers-reduced-motion:reduce){
-  .yt-h2,.yt-lead,.yt-chan,.yt-app,.yt-hstage,.yt-hcap,.yt-act-play,.yt-act-pllink,.yt-chip,.yt-snav,.yt-pos,.yt-drag{transition:none!important}
-  .yt-glow,.yt-drag-a{animation:none!important}
+  .yt-h2,.yt-lead,.yt-chan,.yt-app,.yt-hstage,.yt-hcap,.yt-act-play,.yt-act-pllink,.yt-chip,.yt-snav,.yt-pos,.yt-navhint{transition:none!important}
+  .yt-glow,.yt-navhint-a{animation:none!important}
   .yt-bgfx{transform:none!important}
   [dir=rtl] .yt-bgfx{transform:scaleX(-1)!important}
 }
