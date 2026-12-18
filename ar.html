@@ -52,14 +52,14 @@
 <link rel="stylesheet" href="about-fx.min.css?v=m1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="about-fx.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="about-reveal.min.css?v=m1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="about-reveal.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="creation-fx.min.css?v=m1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="creation-fx.min.css?v=m1"></noscript>
-<link rel="stylesheet" href="story.min.css?v=m2" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="story.min.css?v=m2"></noscript>
+<link rel="stylesheet" href="story.min.css?v=m3" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="story.min.css?v=m3"></noscript>
 <link rel="stylesheet" href="scenes.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="scenes.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="tm-intro.min.css?v=c1">
 <link rel="stylesheet" href="cine.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="cine.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="work-stage.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="work-stage.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="contact-fx.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="contact-fx.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="nav-dock.min.css?v=m4" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="nav-dock.min.css?v=m4"></noscript>
-<link rel="stylesheet" href="rail-glass.css?v=11" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="rail-glass.css?v=11"></noscript>
+<link rel="stylesheet" href="rail-glass.css?v=12" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="rail-glass.css?v=12"></noscript>
 <link rel="stylesheet" href="journey.min.css?v=j10" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="journey.min.css?v=j10"></noscript>
 <link rel="stylesheet" href="page-flight.css?v=2" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="page-flight.css?v=2"></noscript>
 <link rel="stylesheet" href="about-link.css?v=2" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="about-link.css?v=2"></noscript>
@@ -768,7 +768,7 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
    They start the moment the gate reaches 100% (window event "tm:ready", sent by tm-intro), in the exact order they had before.
    Same files, same order, same effects. If the gate is missing, they start on window load + 0.8 s (or after 5 s at the latest). */
 (function(){
-  var L=["creation.min.js?v=m1", "motion.min.js?v=m1", "enhance.min.js?v=m1", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m2", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=10", "journey.min.js?v=j10", "page-flight.js?v=10", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=3"];
+  var L=["creation.min.js?v=m1", "motion.min.js?v=m1", "enhance.min.js?v=m1", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m2", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=11", "journey.min.js?v=j10", "page-flight.js?v=10", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=3"];
   var started=false,dcl=false,loaded=false;
   document.addEventListener("DOMContentLoaded",function(){dcl=true},{once:true});
   addEventListener("load",function(){loaded=true},{once:true});
