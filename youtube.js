@@ -1,170 +1,641 @@
-/* 05 / YOUTUBE v3 — fit-or-snap card row (centred group when all 4 fit, centre-snap rail when they overflow),
-   per-card video strip (arrows, drag, edge fade), focus card, tilt light, parallax, language sync,
-   YouTube nav veil transition, dock icon (item + pill). Additive only; other sections are untouched. */
+/* 05 / YOUTUBE v6 — Gallery Helix (virtualised): 25 video posters on a 3D vertical helix built with
+   CSS 3D transforms and a single requestAnimationFrame loop (no WebGL, no library). Only 22 poster
+   elements exist in the DOM at any moment; as the coil rotates, cards leaving the back are recycled
+   in place (new src / href / title) while a small preload cache fetches the next thumbs. The index
+   filters by playlist (All + 4): the helix swings, non-matching cards fade/scale out and the matching
+   cards spread over the full coil. Keeps: language sync, YouTube nav/side-rail veil transition
+   (tick-click.wav for rail, playNavSound for nav), red YouTube mark in the top dock. */
+
+/* ---------- VIDEO DATA — add a new video by adding ONE line at the TOP (newest first) ----------
+   id     = YouTube video id (the part after watch?v=)
+   pl     = playlist key: "p1" Creative Tutorials · "p2" AI Cinematic Films · "p3" Windows Tips & Fixes · "p4" Curious World
+   en/ar  = English and Arabic titles (the active panel shows the current language big + the other small)
+   thumb  = local thumbnail path inside images/ (320×180, 16:9)
+   dur    = optional duration text shown on the card and in the active panel (m:ss)                        */
+const VIDEOS = [
+  { id: "9cymJKrffgE", pl: "p2", en: "The Last Meeting | An Emotional Short Film", ar: "اللقاء الأخير — فيلم قصير", thumb: "images/yt-v2-1.jpg", dur: "5:37" },
+  { id: "bLhs79u_jAI", pl: "p4", en: "AI News in One Minute: Figma, Canva & Kling 4.5", ar: "آخر أخبار الذكاء الاصطناعي في دقيقة", thumb: "images/yt-v4-1.jpg", dur: "1:13" },
+  { id: "H-ukVIyi5eQ", pl: "p1", en: "AI Inside Photoshop, Figma & Canva", ar: "الذكاء الاصطناعي جوه فوتوشوب وفيجما وكانفا", thumb: "images/yt-v1-2.jpg", dur: "1:52" },
+  { id: "kSU5X8_yukA", pl: "p4", en: "The Client Who Wants the Impossible 😂", ar: "مش حاسس فيه إحساس 😂 العميل اللي بيطلب مستحيل", thumb: "images/yt-v4-2.jpg", dur: "0:40" },
+  { id: "LV2TiBB8U1I", pl: "p1", en: "Midjourney 9 Is Now the Default — 4K & Live Preview", ar: "ميدجورني 9 بقى الافتراضي — 4K ومعاينة حية", thumb: "images/yt-v1-1.jpg", dur: "0:52" },
+  { id: "7Ualjvdefdo", pl: "p1", en: "Claude for Free — Settings, Files & Connectors", ar: "كلود مجاناً — أقصى استفادة", thumb: "images/yt-v1-3.jpg", dur: "7:05" },
+  { id: "2iV6hFCumcQ", pl: "p4", en: "Google Is Free? So How Does It Make Money?", ar: "جوجل ببلاش؟ طب بتكسب منين!", thumb: "images/yt-v4-3.jpg", dur: "0:57" },
+  { id: "AcXEK0cw53M", pl: "p1", en: "The 2027 Color Leaked? Get Your Design Ready", ar: "لون 2027 اتسرب؟ جهّز تصميمك", thumb: "images/yt-v1-4.jpg", dur: "1:43" },
+  { id: "vNWr3cHPCOs", pl: "p2", en: "Is the Graphic Designer in Danger Because of AI?", ar: "مصمم الجرافيك في خطر بسبب الـ AI؟", thumb: "images/yt-v2-3.jpg", dur: "1:24" },
+  { id: "L3iFAZ8PlPw", pl: "p2", en: "What If Earth Suddenly STOPPED Spinning", ar: "ماذا لو توقفت الأرض فجأة عن الدوران؟", thumb: "images/yt-v2-4.jpg", dur: "1:11" },
+  { id: "uVYNDvIJ6tk", pl: "p3", en: "DNS: What It Is & How to Change It on Windows 11", ar: "الـ DNS: إيه هو وإزاي تغيّره في ويندوز 11؟", thumb: "images/yt-v3-1.jpg", dur: "2:10" },
+  { id: "EBGZ-LZUu7E", pl: "p3", en: "Cut Ping on Windows 11 in One Minute", ar: "قلل البنج في ويندوز 11 في دقيقة", thumb: "images/yt-v3-2.jpg", dur: "1:42" },
+  { id: "qd0R3jcTKi0", pl: "p1", en: "5 Rules for Thumbnails People Click", ar: "5 قواعد تخلّي الثمبنيل يتضغط عليه", thumb: "images/yt-v1-6.jpg", dur: "1:26" },
+  { id: "YWd-UMkkYY4", pl: "p2", en: "THE POSSESSION | Psychological Horror", ar: "التلبّس — رعب نفسي", thumb: "images/yt-v2-2.jpg", dur: "0:48" },
+  { id: "OS--RgAteX8", pl: "p1", en: "Glassmorphism in 3 Steps", ar: "تصميم زجاجي Glassmorphism في 3 خطوات", thumb: "images/yt-v1-5.jpg", dur: "0:24" },
+  { id: "jIUwApaoeks", pl: "p1", en: "Why Your Design Looks Flat — 3 Secrets of Depth", ar: "ليه تصميمك شكله مسطّح؟", thumb: "images/yt-v1-7.jpg", dur: "0:24" },
+  { id: "GnxW5OVBlYI", pl: "p4", en: "Why Do Prices End in 99?", ar: "ليه الأسعار بتنتهي بـ ٩٩؟", thumb: "images/yt-v4-4.jpg", dur: "0:26" },
+  { id: "CCZ7J6NAi7g", pl: "p1", en: "Apple-Style Glass Design in 3 Steps", ar: "تصميم زجاجي زي آبل في 3 خطوات", thumb: "images/yt-v1-9.jpg", dur: "0:24" },
+  { id: "UMWGbiQlM70", pl: "p1", en: "RGB vs CMYK — Why Colors Change After Printing", ar: "RGB أم CMYK — ليه ألوانك بتتغير بعد الطباعة؟", thumb: "images/yt-v1-10.jpg", dur: "0:34" },
+  { id: "nEk5nToF4XQ", pl: "p1", en: "The 60-30-10 Color Rule", ar: "قاعدة 60-30-10 في الألوان", thumb: "images/yt-v1-11.jpg", dur: "0:30" },
+  { id: "mJmZZPHOP_8", pl: "p1", en: "5 Touches That Make Your Design Feel Human", ar: "5 لمسات تخلّي تصميمك بلمسة بشرية", thumb: "images/yt-v1-8.jpg", dur: "2:23" },
+  { id: "7DNjobM_ctw", pl: "p2", en: "My World Is Gone… But I Am Not", ar: "عالمي راح… لكنني ما زلت هنا", thumb: "images/yt-v2-5.jpg", dur: "0:38" },
+  { id: "CBLJ45_Tqvk", pl: "p2", en: "Toxic Relationships — Short Film", ar: "علاقات سامة — فيلم قصير", thumb: "images/yt-v2-6.jpg", dur: "0:24" },
+  { id: "wFAUHjTTHwg", pl: "p1", en: "JPG vs PNG vs SVG — Which Format?", ar: "JPG أم PNG أم SVG؟", thumb: "images/yt-v1-12.jpg", dur: "0:54" },
+  { id: "22G7hGoUPAA", pl: "p1", en: "Why Your Design Looks Amateur — 3 Font Mistakes", ar: "ليه تصميمك شكله هاوي؟ 3 أخطاء في الخطوط", thumb: "images/yt-v1-13.jpg", dur: "0:30" }
+];
+
 (() => {
   "use strict";
   const sec = document.getElementById("youtube");
-  const rail = document.getElementById("ytRail");
-  if (!sec || !rail) return;
-  const wrap = rail.parentElement;
-  const cards = [...rail.querySelectorAll(".yt-card")];
-  const prev = sec.querySelector(".yt-prev"), next = sec.querySelector(".yt-next");
+  const app = document.getElementById("ytApp");
+  const stage = document.getElementById("ytHStage");
+  const ring = document.getElementById("ytRing");
+  if (!sec || !app || !stage || !ring || !VIDEOS.length) return;
+
   const root = document.documentElement;
   const rtl = () => root.lang === "ar" || root.dir === "rtl";
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lang = () => (rtl() ? "ar" : "en");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mod = (v, n) => ((v % n) + n) % n;
+  const wrapPi = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
+  const TAU = Math.PI * 2;
+  const TURNS = 1.75;                  /* the visible window spreads over 1.75 turns of the coil */
+  const POOL = 22;                     /* only 22 poster elements ever exist in the DOM */
+  const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let reduce = mqReduce.matches;
+  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
 
-  /* 1 · entrance (blur + lift, staggered by CSS) */
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(es => {
-      if (!es.some(e => e.isIntersecting)) return;
-      io.disconnect();
-      sec.classList.add("yt-in");
-      setTimeout(() => sec.classList.add("yt-settled"), 1900);
-    }, { threshold: 0.14, rootMargin: "0px 0px -6% 0px" });
-    io.observe(sec);
-  } else sec.classList.add("yt-in", "yt-settled");
+  const PL = {
+    all: { en: "All videos", ar: "كل الفيديوهات", color: "#c9a8ff", rgb: "201,168,255", url: "https://www.youtube.com/@tiamostudio" },
+    p1: { en: "Creative Tutorials", ar: "دروس إبداعية", color: "#ff2b3d", rgb: "255,43,61", url: "https://www.youtube.com/playlist?list=PLerUL8gcV9pU" },
+    p2: { en: "AI Cinematic Films", ar: "أفلام سينمائية", color: "#8b35ff", rgb: "139,53,255", url: "https://www.youtube.com/playlist?list=PLD6K7NvxSqNw" },
+    p3: { en: "Windows Tips & Fixes", ar: "نصائح ويندوز", color: "#16d8ff", rgb: "22,216,255", url: "https://www.youtube.com/playlist?list=PLfblXK3o-bwA" },
+    p4: { en: "Curious World", ar: "عالم الفضول", color: "#7CFF5B", rgb: "124,255,91", url: "https://www.youtube.com/playlist?list=PLCk3DczNmgWo" }
+  };
 
-  /* 2 · card row mode: centre the 4-card group when they all fit, otherwise use the centre-snap rail */
-  let mode = "";
-  let active = 0;
-  let dirSign = 1;                 /* how rail.scrollLeft maps to visual movement (LTR and RTL) */
-  const calibrate = () => {
-    const c = cards[0];
-    if (!c) return;
-    const snap = rail.style.scrollSnapType;
-    rail.style.scrollSnapType = "none";
-    const sl0 = rail.scrollLeft, x0 = c.getBoundingClientRect().left;
-    for (const s of [1, -1]) {
-      rail.scrollLeft = sl0 + 2 * s;
-      if (Math.abs(rail.scrollLeft - sl0) > 0.5) {
-        const x1 = c.getBoundingClientRect().left;
-        const fsign = (x1 - x0) * s;      /* sign of dx/dscrollLeft */
-        if (fsign !== 0) { dirSign = fsign < 0 ? 1 : -1; break; }
-      }
+  const chips = [...app.querySelectorAll(".yt-chip")];
+  chips.forEach(ch => {
+    const cn = ch.querySelector(".yt-cn"), p = PL[ch.dataset.f];
+    if (cn && p) {
+      const en = cn.getAttribute("data-en"), ar = cn.getAttribute("data-ar");
+      if (en) p.en = en;
+      if (ar) p.ar = ar;
     }
-    rail.scrollLeft = sl0;
-    rail.style.scrollSnapType = snap;
-  };
-  const centreCard = (i, smooth) => {
-    const c = cards[clamp(i, 0, cards.length - 1)];
-    if (!c) return;
-    const r = rail.getBoundingClientRect(), b = c.getBoundingClientRect();
-    const delta = (b.left + b.width / 2) - (r.left + r.width / 2);
-    if (Math.abs(delta) < 0.5) return;
-    const left = rail.scrollLeft + delta * dirSign;
-    if (smooth && !reduce) rail.scrollTo({ left, behavior: "smooth" });
-    else rail.scrollLeft = left;
-  };
-  const gapOf = el => {
-    const cs = getComputedStyle(el);
-    return parseFloat(cs.columnGap || cs.gap) || 16;
-  };
-  const layoutRail = () => {
-    if (!cards.length) return;
-    const total = cards.length * cards[0].offsetWidth + (cards.length - 1) * gapOf(rail);
-    const avail = wrap.clientWidth;
-    const fitNow = total <= avail + 1.5;
-    const want = fitNow ? "fit" : "scroll";
-    if (mode !== want || !rail.classList.contains("is-" + want)) {
-      mode = want;
-      rail.classList.toggle("is-fit", fitNow);
-      rail.classList.toggle("is-scroll", !fitNow);
-      if (fitNow) {
-        rail.scrollLeft = 0;
-        mark();
-      } else {
-        calibrate();
-        centreCard(active, false);
-        mark();
-      }
-    }
-    return fitNow;
-  };
-
-  /* 3 · centre card scale + glow, arrow states, active index */
-  let raf = 0;
-  const mark = () => {
-    raf = 0;
-    if (mode === "fit") {
-      cards.forEach(c => { c.style.setProperty("--k", "1"); c.classList.remove("is-center"); });
-      active = 0;
-      if (prev) prev.toggleAttribute("disabled", true);
-      if (next) next.toggleAttribute("disabled", true);
-      return;
-    }
-    const r = rail.getBoundingClientRect();
-    const cx = r.left + r.width / 2, span = Math.max(1, r.width * 0.62);
-    let best = 0, bd = 1e9;
-    cards.forEach((c, i) => {
-      const b = c.getBoundingClientRect();
-      const d = Math.abs(b.left + b.width / 2 - cx);
-      c.style.setProperty("--k", clamp(1 - d / span, 0, 1).toFixed(3));
-      if (d < bd) { bd = d; best = i; }
-    });
-    cards.forEach((c, i) => c.classList.toggle("is-center", i === best));
-    active = best;
-    if (prev) prev.toggleAttribute("disabled", active <= 0);
-    if (next) next.toggleAttribute("disabled", active >= cards.length - 1);
-  };
-  const kick = () => { if (!raf) raf = requestAnimationFrame(mark); };
-  rail.addEventListener("scroll", () => { if (mode === "scroll") kick(); }, { passive: true });
-
-  /* 4 · rail arrows + keyboard (one whole card per step, landing exactly centred) */
-  const go = d => { if (mode === "scroll") centreCard(active + d, true); };
-  if (prev) prev.addEventListener("click", () => go(-1));
-  if (next) next.addEventListener("click", () => go(1));
-  rail.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight") { e.preventDefault(); go(rtl() ? -1 : 1); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); go(rtl() ? 1 : -1); }
   });
 
-  /* 5 · rail mouse drag (touch keeps native scrolling) */
-  let down = false, sx = 0, sl = 0, moved = false, sup = 0;
-  const onMove = e => {
-    if (!down) return;
-    const dx = e.clientX - sx;
-    if (!moved && Math.abs(dx) > 5) { moved = true; rail.classList.add("is-drag"); }
-    if (moved) rail.scrollLeft = sl - dx * dirSign;
-  };
-  const onUp = () => {
-    if (!down) return;
-    down = false; rail.classList.remove("is-drag");
-    removeEventListener("pointermove", onMove);
-    removeEventListener("pointerup", onUp);
-    removeEventListener("pointercancel", onUp);
-    if (moved) sup = performance.now() + 140;
-    moved = false; kick();
-  };
-  rail.addEventListener("pointerdown", e => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-    if (mode !== "scroll") return;
-    down = true; moved = false; sx = e.clientX; sl = rail.scrollLeft;
-    addEventListener("pointermove", onMove);
-    addEventListener("pointerup", onUp);
-    addEventListener("pointercancel", onUp);
-  });
-  rail.addEventListener("click", e => { if (performance.now() < sup) { e.preventDefault(); e.stopPropagation(); } }, true);
-  rail.addEventListener("dragstart", e => e.preventDefault());
+  const ctName = app.querySelector(".yt-ct-name");
+  const ctNum = app.querySelector(".yt-ct-num");
+  const actLink = document.getElementById("ytActLink");
+  const actT1 = document.getElementById("ytActT1");
+  const actT2 = document.getElementById("ytActT2");
+  const actPl = document.getElementById("ytActPl");
+  const actDur = document.getElementById("ytActDur");
+  const actPlay = document.getElementById("ytActPlay");
+  const actPlLink = document.getElementById("ytActPlLink");
+  const pdescs = [...app.querySelectorAll(".yt-pdesc")];
 
-  /* 6 · subtle 3D tilt + cursor light (fine pointers only) */
-  if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
-    cards.forEach(c => {
-      c.addEventListener("pointermove", e => {
-        const r = c.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        c.style.setProperty("--rx", ((0.5 - y) * 4).toFixed(2) + "deg");
-        c.style.setProperty("--ry", ((x - 0.5) * 5).toFixed(2) + "deg");
-        c.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-        c.style.setProperty("--my", (y * 100).toFixed(1) + "%");
-      });
-      c.addEventListener("pointerleave", () => {
-        c.style.setProperty("--rx", "0deg"); c.style.setProperty("--ry", "0deg");
-      });
+  /* counts are derived from VIDEOS, so adding a line updates the index numbers automatically */
+  const counts = { all: VIDEOS.length, p1: 0, p2: 0, p3: 0, p4: 0 };
+  VIDEOS.forEach(v => { counts[v.pl] = (counts[v.pl] || 0) + 1; });
+  chips.forEach(ch => {
+    const cc = ch.querySelector(".yt-cc");
+    if (cc && counts[ch.dataset.f] != null) cc.textContent = String(counts[ch.dataset.f]);
+  });
+
+  /* coil sizes: desktop radius 520, tablet 300, mobile 220 */
+  const coilParam = () => {
+    const w = innerWidth || 1280;
+    if (w < 700) return { r: 220, cw: 186, h: 280, p: 900 };
+    if (w < 1100) return { r: 300, cw: 212, h: 320, p: 1150 };
+    return { r: 520, cw: 270, h: 360, p: 1400 };
+  };
+  let coilT = coilParam();
+  const coil = { r: coilT.r, cw: coilT.cw, h: coilT.h, p: coilT.p };
+  let cssCw = 0, cssP = 0;
+
+  /* fixed pool of 22 poster elements (recycled as the helix turns) */
+  const pool = [];
+  for (let j = 0; j < POOL; j++) {
+    const el = document.createElement("a");
+    el.className = "yt-hcard";
+    el.target = "_blank";
+    el.rel = "noopener noreferrer";
+    el.tabIndex = 0;
+    el.style.visibility = "hidden";
+    el.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
+    ring.appendChild(el);
+    pool.push({
+      el, j,
+      img: el.querySelector("img"),
+      durEl: el.querySelector(".yt-hdur"),
+      capEl: el.querySelector(".yt-hcap"),
+      dataI: -1, vid: null, bc: null, ang: 0,
+      st: { a: 0, y: 0, v: 0, lift: 0, tlift: 0, act: 0, tact: 0 }
     });
   }
 
-  /* 7 · background parallax (transform only, cheap) */
+  let filter = "all";
+  let layout = { list: VIDEOS, n: VIDEOS.length, m: Math.min(POOL, VIDEOS.length), dphi: 0.5, phi: [], y: [], fs: 0 };
+  let rot = 0, rotVel = 0, rotTween = null;
+  let trans = null;                     /* filter transition: {t0, dur, oldA, oldY, oldVis} */
+  let activeCard = null, activeHoldUntil = 0, hoverItem = null;
+  let headI = 0, prevFront = -1;
+  let lastInteract = 0, supUntil = 0;
+  let running = false, rafId = 0, lastT = 0, inView = true;
+  let dragging = false, dragId = null, sx = 0, sy = 0, startRot = 0, lastX = 0, lastMoveT = 0, moved = 0;
+
+  /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
+  let actx = null, noiseBuf = null;
+  const whoosh = () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === "suspended") { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (!noiseBuf) {
+        const len = Math.max(1, Math.floor(actx.sampleRate * 0.55));
+        noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      }
+      const t0 = actx.currentTime;
+      const src = actx.createBufferSource(); src.buffer = noiseBuf;
+      const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(320, t0);
+      bp.frequency.exponentialRampToValueAtTime(1400, t0 + 0.28);
+      const g = actx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.10, t0 + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.48);
+      src.connect(bp); bp.connect(g); g.connect(actx.destination);
+      src.start(t0); src.stop(t0 + 0.5);
+    } catch (_) {}
+  };
+
+  /* small preload cache: the next thumbs beyond the visible window */
+  const preloaded = new Map();
+  const preloadOne = v => {
+    if (!v || !v.thumb || preloaded.has(v.thumb)) return;
+    if (preloaded.size > 40) preloaded.clear();
+    const im = new Image();
+    im.decoding = "async";
+    im.src = v.thumb;
+    preloaded.set(v.thumb, im);
+  };
+  const preloadAround = (list, idx, forward, back) => {
+    const n = list.length;
+    if (!n) return;
+    for (let k = 1; k <= (forward || 8); k++) preloadOne(list[mod(idx + k, n)]);
+    for (let k = 1; k <= (back || 3); k++) preloadOne(list[mod(idx - k, n)]);
+  };
+
+  const listFor = f => (f === "all" ? VIDEOS : VIDEOS.filter(v => v.pl === f));
+
+  /* fill one pool element with a video (src / href / title / colour / duration) */
+  const applyCard = (it, di) => {
+    const list = layout.list, n = layout.n;
+    if (!n) return;
+    di = mod(di, n);
+    const v = list[di];
+    if (!v) return;
+    it.dataI = di; it.vid = v;
+    const href = "https://www.youtube.com/watch?v=" + v.id;
+    if (it.el.getAttribute("href") !== href) it.el.setAttribute("href", href);
+    if (it.img.getAttribute("src") !== v.thumb) it.img.setAttribute("src", v.thumb);
+    it.el.dataset.p = v.pl;
+    it.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
+    it.el.classList.add("yt-" + v.pl);
+    const l = lang();
+    const tMain = l === "ar" ? v.ar : v.en;
+    const tSub = l === "ar" ? v.en : v.ar;
+    if (it.capEl) it.capEl.textContent = tMain;
+    if (it.durEl) it.durEl.textContent = v.dur || "";
+    it.el.setAttribute("aria-label", tMain + (v.dur ? " — " + v.dur : ""));
+    it.img.alt = tMain;
+    if (activeCard === it) updateActivePanel(v);
+  };
+
+  const updateActivePanel = v => {
+    if (!v) return;
+    const l = lang();
+    if (actT1) actT1.textContent = l === "ar" ? v.ar : v.en;
+    if (actT2) actT2.textContent = l === "ar" ? v.en : v.ar;
+    if (actPl) actPl.textContent = PL[v.pl][l];
+    if (actDur) actDur.textContent = v.dur || "";
+    const href = "https://www.youtube.com/watch?v=" + v.id;
+    if (actLink) actLink.href = href;
+    if (actPlay) actPlay.href = href;
+    if (actPlLink) actPlLink.href = PL[v.pl].url;
+    app.style.setProperty("--ac", PL[v.pl].color);
+    app.style.setProperty("--ac-rgb", PL[v.pl].rgb);
+    pdescs.forEach(p => { p.hidden = p.dataset.f !== v.pl; });
+    preloadAround(layout.list, mod(layout.list.indexOf(v), layout.n), 8, 3);
+  };
+
+  const setActiveCard = (it, force) => {
+    if (!it || (!force && it === activeCard)) return;
+    if (activeCard) activeCard.el.classList.remove("is-active");
+    activeCard = it;
+    activeCard.el.classList.add("is-active");
+    pool.forEach(o => { o.st.tact = o === it ? 1 : 0; });
+    if (it.vid) updateActivePanel(it.vid);
+  };
+
+  const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  /* build the layout for a list: m = how many pool cards are used, phi/y = coil geometry */
+  const buildLayout = list => {
+    const n = list.length;
+    const m = Math.min(POOL, n);
+    const dphi = m ? (TURNS * TAU / m) : 0.5;
+    const phi = [], y = [];
+    for (let j = 0; j < m; j++) {
+      phi.push(j * dphi);
+      y.push(m > 1 ? (j / (m - 1) * 2 - 1) : 0);
+    }
+    const fs = Math.floor(m / 2);
+    return { list, n, m, dphi, phi, y, fs, ranks: [] };
+  };
+
+  /* assign videos to pool slots in the order the slots will pass the front (list[0] at front) */
+  const assignByArrival = (baseRot) => {
+    const m = layout.m, n = layout.n;
+    if (!m || !n) return;
+    const order = [];
+    for (let j = 0; j < m; j++) {
+      order.push({ j, t: mod(-(layout.phi[j] + baseRot), TAU) });
+    }
+    order.sort((a, b) => a.t - b.t);
+    const half = Math.floor(m / 2);
+    const ranks = new Array(m);
+    order.forEach((o, k) => {
+      ranks[o.j] = k;
+      const rel = k <= half ? k : k - m;
+      applyCard(pool[o.j], rel);
+    });
+    layout.ranks = ranks;
+  };
+
+  const applyList = (list, opts = {}) => {
+    pool.forEach(o => o.el.classList.remove("is-active"));
+    const oldA = [], oldY = [], oldVis = [];
+    pool.forEach(it => { oldA.push(it.st.a); oldY.push(it.st.y); oldVis.push(it.st.v); });
+    layout = buildLayout(list);
+    const base = layout.m ? -layout.phi[layout.fs] : 0;
+    const now = performance.now();
+
+    if (reduce) {
+      /* static grid mode: fill in reading order, no rotation */
+      for (let j = 0; j < POOL; j++) {
+        const it = pool[j];
+        if (j < layout.m) {
+          it.el.classList.remove("is-off");
+          it.el.style.visibility = "";
+          it.el.style.transform = "";
+          it.el.style.opacity = "";
+          it.el.style.zIndex = "";
+          applyCard(it, j);
+          it.st.a = 0; it.st.y = layout.y[j]; it.st.v = 1; it.st.lift = 0; it.st.act = 0;
+        } else {
+          it.el.classList.add("is-off");
+          it.st.v = 0;
+          it.el.classList.remove("is-active", "is-hover");
+        }
+      }
+      activeCard = null;
+      setActiveCard(pool[0], true);
+      trans = null; rotTween = null; rotVel = 0;
+      return;
+    }
+
+    assignByArrival(base);
+    let target;
+    if (opts.initial) {
+      rot = base;
+      target = base;
+      for (let j = 0; j < POOL; j++) {
+        const it = pool[j];
+        const on = j < layout.m;
+        it.st.a = on ? layout.phi[j] + rot : oldA[j];
+        it.st.y = on ? layout.y[j] : oldY[j];
+        it.st.v = on ? 1 : 0;
+        it.st.lift = 0; it.st.act = 0;
+        it.ang = it.st.a;
+        it.el.style.visibility = on ? "visible" : "hidden";
+      }
+      trans = null; rotTween = null; rotVel = 0;
+      headI = 0; prevFront = layout.fs;
+    } else {
+      target = rot + wrapPi(base - rot);
+      rotTween = { from: rot, to: target, t0: now, dur: 900 };
+      trans = { t0: now, dur: 900, oldA, oldY, oldVis };
+      rotVel = 0;
+    }
+    activeCard = null;
+    const first = pool[layout.fs];
+    if (first) {
+      if (first.vid) updateActivePanel(first.vid);
+      activeCard = first;
+      first.el.classList.add("is-active");
+      pool.forEach(o => { o.st.tact = o === first ? 1 : 0; });
+    }
+    activeHoldUntil = now + 980;
+  };
+
+  const frame = now => {
+    rafId = 0;
+    if (!running) return;
+    const dt = clamp((now - (lastT || now)) / 1000, 0.001, 0.05);
+    lastT = now;
+
+    const kr = 1 - Math.exp(-dt * 7);
+    coil.r += (coilT.r - coil.r) * kr;
+    coil.cw += (coilT.cw - coil.cw) * kr;
+    coil.h += (coilT.h - coil.h) * kr;
+    coil.p += (coilT.p - coil.p) * kr;
+    if (Math.abs(coil.cw - cssCw) > 0.35) { cssCw = coil.cw; ring.style.setProperty("--hcw", coil.cw.toFixed(1) + "px"); }
+    if (Math.abs(coil.p - cssP) > 0.8) { cssP = coil.p; stage.style.perspective = coil.p.toFixed(0) + "px"; }
+
+    if (rotTween) {
+      const k = clamp((now - rotTween.t0) / Math.max(1, rotTween.dur), 0, 1);
+      rot = rotTween.from + (rotTween.to - rotTween.from) * easeInOut(k);
+      if (k >= 1) { rot = rotTween.to; rotTween = null; }
+    } else if (!dragging) {
+      if (Math.abs(rotVel) > 0.00002) {
+        rot += rotVel * dt;
+        rotVel *= Math.exp(-dt * 2.6);
+      } else rotVel = 0;
+      if (inView && now - lastInteract > 1800) {
+        rot += (hoverItem ? 0.012 : 0.05) * dt;      /* gentle drift; hovering a card slows it right down */
+      }
+    }
+
+    const kL = 1 - Math.exp(-dt * 8);
+    const kAct = 1 - Math.exp(-dt * 7);
+    const R = coil.r.toFixed(1), coilH = coil.h * 0.40;
+    const m = layout.m, n = layout.n;
+
+    const paint = (it, ang, yn, vv) => {
+      const s = it.st;
+      const front = (Math.cos(ang) + 1) / 2;
+      const sc = (0.62 + 0.24 * front) * (1 + 0.12 * s.act) * (1 + 0.07 * s.lift) * (0.45 + 0.55 * vv);
+      const op = vv * (0.08 + 0.92 * Math.pow(front, 1.2));
+      s.a = ang; s.y = yn; s.v = vv; it.ang = ang;
+      it.el.style.transform = "translate3d(0," + (yn * coilH).toFixed(1) + "px,0) rotateY(" + ang.toFixed(4) + "rad) translateZ(" + R + "px) rotateY(" + (-ang).toFixed(4) + "rad) scale(" + sc.toFixed(3) + ")";
+      it.el.style.opacity = op.toFixed(3);
+    };
+
+    for (let j = 0; j < POOL; j++) {
+      const it = pool[j], s = it.st;
+      s.lift += (s.tlift - s.lift) * kL;
+      s.act += (s.tact - s.act) * kAct;
+    }
+
+    if (trans) {
+      const k = clamp((now - trans.t0) / Math.max(1, trans.dur), 0, 1);
+      const e = easeInOut(k);
+      for (let j = 0; j < POOL; j++) {
+        const it = pool[j];
+        if (j < m) {
+          const target = layout.phi[j] + rot;
+          const a = trans.oldA[j] + wrapPi(target - trans.oldA[j]) * e;
+          const y = trans.oldY[j] + (layout.y[j] - trans.oldY[j]) * e;
+          const v = trans.oldVis[j] + (1 - trans.oldVis[j]) * e;
+          it.el.style.visibility = "visible";
+          paint(it, a, y, v);
+        } else if (trans.oldVis[j] > 0.002) {
+          it.el.style.visibility = "visible";
+          paint(it, trans.oldA[j], trans.oldY[j], trans.oldVis[j] * (1 - e));
+        }
+      }
+      if (k >= 1) {
+        trans = null;
+        for (let j = 0; j < POOL; j++) {
+          const it = pool[j];
+          if (j < m) {
+            it.st.a = layout.phi[j] + rot; it.st.y = layout.y[j]; it.st.v = 1;
+            it.el.style.visibility = "visible";
+          } else if (it.el.style.visibility !== "hidden") {
+            it.el.style.visibility = "hidden";
+            it.el.style.opacity = "0";
+          }
+        }
+        headI = 0; prevFront = layout.fs;
+      }
+    } else {
+      let best = null, bd = 1e9;
+      for (let j = 0; j < POOL; j++) {
+        const it = pool[j];
+        if (j >= m) {
+          if (it.el.style.visibility !== "hidden") { it.el.style.visibility = "hidden"; it.el.style.opacity = "0"; }
+          it.ang = Math.PI;
+          continue;
+        }
+        if (it.el.style.visibility === "hidden") it.el.style.visibility = "visible";
+        const ang = layout.phi[j] + rot;
+        paint(it, ang, layout.y[j], 1);
+        const d = Math.abs(wrapPi(ang));
+        if (d < bd) { bd = d; best = it; }
+      }
+      /* virtual window: keep the pool mapped to M consecutive videos centred on the front;
+         the seam sits at the back of the coil, so DOM swaps happen out of sight */
+      if (best && m > 1) {
+        if (best.j !== prevFront) {
+          if (prevFront >= 0 && layout.ranks.length === m) {
+            let dd = mod(layout.ranks[best.j] - layout.ranks[prevFront], m);
+            if (dd > m / 2) dd -= m;
+            headI = mod(headI + dd, n);
+          }
+          prevFront = best.j;
+        }
+        if (layout.ranks.length === m) {
+          const rF = layout.ranks[prevFront];
+          for (let j = 0; j < m; j++) {
+            let off = mod(layout.ranks[j] - rF, m);
+            const rel = off <= m / 2 ? off : off - m;
+            const di = mod(headI + rel, n);
+            if (di !== pool[j].dataI) applyCard(pool[j], di);
+          }
+        }
+      }
+      if (best && now >= activeHoldUntil) {
+        const dAct = activeCard ? Math.abs(wrapPi(activeCard.ang)) : 99;
+        if (best !== activeCard && (bd < dAct - 0.07 || dAct > 2.6)) setActiveCard(best, false);
+      }
+    }
+
+    if (running) rafId = requestAnimationFrame(frame);
+  };
+  const kick = () => { if (running && !rafId) { if (!lastT) lastT = performance.now(); rafId = requestAnimationFrame(frame); } };
+  const setRunning = () => {
+    const want = inView && !reduce && !document.hidden;
+    if (want === running) return;
+    running = want;
+    if (running) { lastT = performance.now(); kick(); }
+    else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  };
+
+  /* pointer drag + inertia (touch keeps vertical page scroll thanks to touch-action: pan-y) */
+  const cancelTween = () => { rotTween = null; };
+  const dragStart = e => {
+    if (reduce) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    cancelTween();
+    dragging = true; dragId = e.pointerId;
+    startRot = rot; lastX = e.clientX; sx = e.clientX; sy = e.clientY;
+    lastMoveT = performance.now(); moved = 0; rotVel = 0;
+    stage.classList.add("is-drag");
+    lastInteract = performance.now();
+  };
+  const dragEnd = cancelled => {
+    if (!dragging) return;
+    dragging = false;
+    stage.classList.remove("is-drag");
+    if (moved) supUntil = performance.now() + 320;
+    if (cancelled || performance.now() - lastMoveT > 90) rotVel = 0;
+    dragId = null;
+    lastInteract = performance.now();
+  };
+  const dragMove = e => {
+    if (!dragging || e.pointerId !== dragId) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved) {
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.25) { dragEnd(true); return; }
+      moved = 1;
+      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    const now = performance.now();
+    const dtm = Math.max(1, now - lastMoveT);
+    const dxs = e.clientX - lastX;
+    rotVel = clamp((dxs * 0.0055) / dtm, -0.02, 0.02);
+    rot = startRot + dx * 0.0055;
+    lastX = e.clientX; lastMoveT = now; lastInteract = now;
+    if (e.cancelable) e.preventDefault();
+  };
+  stage.addEventListener("pointerdown", dragStart);
+  addEventListener("pointermove", dragMove, { passive: false });
+  addEventListener("pointerup", () => dragEnd(false));
+  addEventListener("pointercancel", () => dragEnd(true));
+  addEventListener("blur", () => dragEnd(true));
+  stage.addEventListener("click", e => {
+    if (performance.now() < supUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  stage.addEventListener("dragstart", e => e.preventDefault());
+
+  /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
+  stage.addEventListener("wheel", e => {
+    if (reduce) return;
+    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+    if (!dx) return;
+    e.preventDefault();
+    cancelTween();
+    const k = e.deltaMode === 1 ? 32 : 1;
+    const d = clamp(dx * k, -140, 140);
+    rot += d * 0.004;
+    rotVel = clamp(d * 0.00006, -0.012, 0.012);
+    lastInteract = performance.now();
+  }, { passive: false });
+
+  /* keyboard prev/next: one video at a time through the list */
+  stage.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (reduce || !layout.m || trans) return;
+    e.preventDefault();
+    const dir = (e.key === "ArrowRight" ? 1 : -1) * (rtl() ? -1 : 1);
+    const m = layout.m, n = layout.n;
+    if (!n) return;
+    const cur = activeCard && activeCard.dataI >= 0 ? activeCard.dataI : 0;
+    const wantI = mod(cur + dir, n);
+    let target = null;
+    for (let j = 0; j < m; j++) {
+      if (pool[j].dataI === wantI) { target = pool[j]; break; }
+    }
+    if (!target) { for (let j = 0; j < m; j++) { const it = pool[j]; if (it.dataI === wantI) { target = it; break; } } }
+    if (!target) return;
+    cancelTween();
+    const delta = wrapPi(-(layout.phi[target.j] + rot));
+    const to = rot + (Math.abs(delta) < 1e-6 ? dir * layout.dphi : delta);
+    rotTween = { from: rot, to, t0: performance.now(), dur: 460 };
+    rotVel = 0;
+    activeHoldUntil = performance.now() + 480;
+    setActiveCard(target, true);
+    lastInteract = performance.now();
+  });
+
+  /* hover lift + hover title; focus in reduced-motion grid updates the panel */
+  pool.forEach(it => {
+    if (fine) {
+      it.el.addEventListener("pointerenter", () => {
+        if (reduce || it.el.classList.contains("is-off")) return;
+        hoverItem = it;
+        it.el.classList.add("is-hover");
+        it.st.tlift = 1;
+      });
+      it.el.addEventListener("pointerleave", () => {
+        if (hoverItem === it) hoverItem = null;
+        it.el.classList.remove("is-hover");
+        it.st.tlift = 0;
+      });
+    }
+    it.el.addEventListener("focus", () => {
+      if (reduce && it.vid) { activeCard = null; setActiveCard(it, true); }
+    });
+    if (reduce) it.el.addEventListener("pointerenter", () => { if (it.vid && !it.el.classList.contains("is-off")) { activeCard = null; setActiveCard(it, true); } });
+  });
+
+  /* filter chips */
+  const setFilter = (f, opts = {}) => {
+    if (!PL[f]) return;
+    filter = f;
+    app.dataset.filter = f;
+    const list = listFor(f);
+    chips.forEach(ch => {
+      const on = ch.dataset.f === f;
+      ch.classList.toggle("is-active", on);
+      ch.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (ctName) ctName.textContent = PL[f][lang()];
+    if (ctNum) ctNum.textContent = String(list.length);
+    applyList(list, { initial: false });
+    preloadAround(list, 0, 10, 2);
+    if (opts.sound) whoosh();
+    lastInteract = performance.now();
+    if (!reduce) kick();
+    lastInteract = performance.now();
+  };
+  chips.forEach(ch => {
+    ch.addEventListener("click", () => setFilter(ch.dataset.f, { sound: true }));
+    ch.addEventListener("pointerenter", () => {
+      const list = listFor(ch.dataset.f);
+      if (list && list.length) preloadAround(list, 0, 8, 0);
+    });
+  });
+
+  /* labels + active panel follow the page language */
+  const LAB = {
+    en: { index: "YouTube playlists", stage: "YouTube video helix — drag to rotate, arrow keys to move, Enter to open" },
+    ar: { index: "قوائم تشغيل يوتيوب", stage: "هيليكس فيديوهات يوتيوب — اسحب للدوران، الأسهم للتنقل، Enter للفتح" }
+  };
+  const syncLang = () => {
+    const l = lang();
+    const idxEl = app.querySelector(".yt-index");
+    if (idxEl) idxEl.setAttribute("aria-label", LAB[l].index);
+    stage.setAttribute("aria-label", LAB[l].stage);
+    chips.forEach(ch => {
+      const cn = ch.querySelector(".yt-cn");
+      if (cn) { const v = cn.getAttribute(l === "ar" ? "data-ar" : "data-en"); if (v) cn.textContent = v; }
+    });
+    if (ctName) ctName.textContent = PL[filter][l];
+    pool.forEach(it => {
+      if (!it.vid) return;
+      const tMain = l === "ar" ? it.vid.ar : it.vid.en;
+      if (it.capEl) it.capEl.textContent = tMain;
+      it.el.setAttribute("aria-label", tMain + (it.vid.dur ? " — " + it.vid.dur : ""));
+      it.img.alt = tMain;
+    });
+    if (activeCard && activeCard.vid) updateActivePanel(activeCard.vid);
+  };
+  syncLang();
+  new MutationObserver(() => { syncLang(); }).observe(root, { attributes: true, attributeFilter: ["lang", "dir"] });
+
+  /* background parallax (transform only, cheap) */
   let pRaf = 0;
   const parallax = () => {
     pRaf = 0;
@@ -177,132 +648,65 @@
   addEventListener("scroll", () => { if (!pRaf) pRaf = requestAnimationFrame(parallax); }, { passive: true });
   parallax();
 
-  /* 8 · per-card video strip: RTL-aware arrows, drag, edge state */
-  const strips = [...sec.querySelectorAll(".yt-strip")];
-  const stripState = [];
-  let sRaf = 0;
-  const updateStrips = () => {
-    sRaf = 0;
-    stripState.forEach(o => o.upd());
-  };
-  const kickStrips = () => { if (!sRaf) sRaf = requestAnimationFrame(updateStrips); };
-  const scrollStrip = (st, dir) => {
-    const m = st.querySelector(".yt-mini");
-    const cs = getComputedStyle(st);
-    const gap = parseFloat(cs.columnGap || cs.gap) || 6;
-    const step = (m ? m.offsetWidth : 76) + gap;
-    const delta = (rtl() ? -1 : 1) * dir * step;
-    st.scrollBy({ left: delta, behavior: reduce ? "auto" : "smooth" });
-  };
-  strips.forEach(st => {
-    const card = st.closest(".yt-card");
-    const bp = card ? card.querySelector(".yt-sprev") : null;
-    const bn = card ? card.querySelector(".yt-snext") : null;
-    const upd = () => {
-      const items = st.children;
-      const first = items[0], last = items[items.length - 1];
-      if (!first || !last) return;
-      const max = Math.max(0, st.scrollWidth - st.clientWidth);
-      const scrollable = max > 3;
-      if (card) card.classList.toggle("has-scroll", scrollable);
-      if (!scrollable) {
-        if (card) card.classList.remove("is-end");
-        if (bp) bp.disabled = true;
-        if (bn) bn.disabled = true;
-        return;
-      }
-      const sr = st.getBoundingClientRect(), fr = first.getBoundingClientRect(), lr = last.getBoundingClientRect();
-      const pad = 10;
-      let atStart, atEnd;
-      if (rtl()) {
-        atStart = fr.right <= sr.right - pad + 5;
-        atEnd = lr.left >= sr.left + pad - 5;
-      } else {
-        atStart = fr.left >= sr.left + pad - 5;
-        atEnd = lr.right <= sr.right - pad + 5;
-      }
-      if (bp) bp.disabled = atStart;
-      if (bn) bn.disabled = atEnd;
-      if (card) card.classList.toggle("is-end", atEnd);
-    };
-    stripState.push({ st, upd });
-    st.addEventListener("scroll", kickStrips, { passive: true });
-    if (bp) bp.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); scrollStrip(st, -1); });
-    if (bn) bn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); scrollStrip(st, 1); });
-    /* mouse drag inside the strip (touch keeps native scroll); stop it reaching the rail drag */
-    let sd = null;
-    st.addEventListener("pointerdown", e => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      e.stopPropagation();
-      sd = { x: e.clientX, sl: st.scrollLeft, moved: false };
-      const move = ev => {
-        if (!sd) return;
-        const dx = ev.clientX - sd.x;
-        if (!sd.moved && Math.abs(dx) > 5) { sd.moved = true; st.classList.add("is-drag"); }
-        if (sd.moved) st.scrollLeft = sd.sl - dx * (rtl() ? -1 : 1);
-      };
-      const up = () => {
-        if (!sd) return;
-        st.classList.remove("is-drag");
-        if (sd.moved) sup = performance.now() + 140;
-        sd = null;
-        removeEventListener("pointermove", move);
-        removeEventListener("pointerup", up);
-        removeEventListener("pointercancel", up);
-        kickStrips();
-      };
-      addEventListener("pointermove", move);
-      addEventListener("pointerup", up);
-      addEventListener("pointercancel", up);
-    });
-    st.addEventListener("dragstart", e => e.preventDefault());
-  });
-  sec.addEventListener("click", e => {
-    if (performance.now() >= sup) return;
-    const a = e.target.closest && e.target.closest(".yt-mini");
-    if (!a) return;
-    e.preventDefault(); e.stopPropagation();
-  }, true);
+  /* entrance + in-view gate */
+  if ("IntersectionObserver" in window) {
+    const ioIn = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      ioIn.disconnect();
+      sec.classList.add("yt-in");
+      setTimeout(() => sec.classList.add("yt-settled"), 1900);
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    ioIn.observe(sec);
+    const io = new IntersectionObserver(es => {
+      inView = es.some(e => e.isIntersecting);
+      setRunning();
+    }, { rootMargin: "240px 0px" });
+    io.observe(sec);
+  } else {
+    sec.classList.add("yt-in", "yt-settled");
+    inView = true;
+  }
+  document.addEventListener("visibilitychange", setRunning);
 
-  /* 9 · labels + Arabic image alts follow the page language */
-  const T = {
-    en: { rail: "YouTube playlists", prev: "Previous playlist", next: "Next playlist", sprev: "Previous video", snext: "Next video" },
-    ar: { rail: "قوائم تشغيل يوتيوب", prev: "القائمة السابقة", next: "القائمة التالية", sprev: "الفيديو السابق", snext: "الفيديو التالي" }
+  const applyReduce = () => {
+    reduce = mqReduce.matches;
+    app.classList.toggle("yt-reduce", reduce);
+    if (reduce) {
+      applyList(listFor(filter), { initial: true });
+      pool.forEach(it => {
+        it.el.style.transform = ""; it.el.style.opacity = ""; it.el.style.visibility = "";
+        it.el.style.zIndex = "";
+      });
+      setRunning();
+    } else {
+      pool.forEach(it => it.el.classList.remove("is-off"));
+      applyList(listFor(filter), { initial: true });
+      setRunning();
+      kick();
+    }
   };
-  const imgs = [...sec.querySelectorAll("img[data-alt-ar]")];
-  const syncLang = () => {
-    const l = rtl() ? "ar" : "en", t = T[l];
-    rail.setAttribute("aria-label", t.rail);
-    if (prev) prev.setAttribute("aria-label", t.prev);
-    if (next) next.setAttribute("aria-label", t.next);
-    sec.querySelectorAll(".yt-sprev").forEach(b => b.setAttribute("aria-label", t.sprev));
-    sec.querySelectorAll(".yt-snext").forEach(b => b.setAttribute("aria-label", t.snext));
-    imgs.forEach(im => { const v = im.getAttribute(l === "ar" ? "data-alt-ar" : "data-alt-en"); if (v) im.alt = v; });
-  };
-  syncLang();
-  new MutationObserver(() => {
-    syncLang();
-    setTimeout(() => {
-      layoutRail();
-      if (mode === "scroll") centreCard(active, false);
-      kick(); kickStrips();
-    }, 60);
-  }).observe(root, { attributes: true, attributeFilter: ["lang", "dir"] });
+  if (mqReduce.addEventListener) mqReduce.addEventListener("change", applyReduce);
+  else if (mqReduce.addListener) mqReduce.addListener(applyReduce);
 
-  /* 10 · first card centred on load, layout/mode kept on resize, fonts and language switch */
-  const settle = () => { layoutRail(); if (mode === "scroll") centreCard(active, false); mark(); kickStrips(); };
-  requestAnimationFrame(settle);
-  setTimeout(settle, 120); setTimeout(settle, 450); setTimeout(settle, 1200);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle);
   let rz = 0;
   addEventListener("resize", () => {
     clearTimeout(rz);
-    rz = setTimeout(settle, 90);
+    rz = setTimeout(() => { coilT = coilParam(); }, 60);
   });
-  if (window.ResizeObserver) {
-    let ro = 0;
-    new ResizeObserver(() => { clearTimeout(ro); ro = setTimeout(settle, 80); }).observe(wrap);
+
+  /* init: All videos (newest first), first video on the front slot */
+  app.classList.toggle("yt-reduce", reduce);
+  ring.style.setProperty("--hcw", coil.cw.toFixed(1) + "px");
+  stage.style.perspective = coil.p.toFixed(0) + "px";
+  cssCw = coil.cw; cssP = coil.p;
+  if (ctName) ctName.textContent = PL.all[lang()];
+  if (ctNum) ctNum.textContent = String(VIDEOS.length);
+  applyList(listFor("all"), { initial: true });
+  if (reduce) {
+    pool.forEach(it => { it.el.style.transform = ""; it.el.style.opacity = ""; it.el.style.visibility = ""; });
   }
+  syncLang();
+  setRunning();
 
   /* 11 · nav / dock / side-rail click on YouTube: the same tinted blur wipe the other sections get,
      with the YouTube tint (red → violet) layered in the exact same veil recipe (see script.min.js). */
