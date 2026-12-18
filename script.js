@@ -523,7 +523,7 @@ document.querySelectorAll(".slider").forEach(slider => {
   const prev = slider.querySelector(".prev"), next = slider.querySelector(".next"), dots = slider.querySelector(".dots");
   if (!track || !slides.length) return;
 
-  let index = 0, hoverPaused = false, touchPaused = false, inView = true, timer = null;
+  let index = 0, hoverPaused = false, touchPaused = false, inView = true, timer = null, nearScreen = false;
   // Reel sliders (real <video> clips) do NOT use the fixed timer: each clip plays for its own length, then the "Reel previews" block below moves on
   const delay = slider.classList.contains("video-slider") && slider.querySelector("video") ? 2147000000 : (+slider.dataset.delay || 4000);
   const canPlay = () => !reduceMotion && slides.length > 1 && inView && !hoverPaused && !touchPaused && !document.hidden;
@@ -546,7 +546,7 @@ document.querySelectorAll(".slider").forEach(slider => {
       slide.classList.toggle("is-active", active);
       slide.toggleAttribute("inert", !active);          // hidden slides can't take focus
       slide.setAttribute("aria-hidden", String(!active));
-      setBg(slide, near(i));                            // blurred backdrop only for visible + neighbours
+      setBg(slide, nearScreen && near(i));              // blurred backdrop only for visible + neighbours, once the slider is near the screen
       // 3D carousel placement: signed shortest distance from the active slide (read by style.css)
       const n = slides.length;
       let off = i - index;
@@ -631,10 +631,12 @@ document.querySelectorAll(".slider").forEach(slider => {
   }, { passive: true });
   slider.addEventListener("touchcancel", () => { tx = ty = null; touchPaused = false; play(); }, { passive: true });
 
-  // Don't animate offscreen sliders or hidden tabs
+  // Don't animate offscreen sliders or hidden tabs; also wait until the slider is one viewport away before fetching its pictures
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(es => { inView = es[0].isIntersecting; play(); }, { threshold: 0.2 }).observe(slider);
-  }
+    const nio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { nio.disconnect(); nearScreen = true; render(); } }, { rootMargin: "100% 0px" });
+    nio.observe(slider);
+  } else { nearScreen = true; }
   document.addEventListener("visibilitychange", play);
 
   go(0);
@@ -859,7 +861,7 @@ const REEL_LINKS = {
   const runAll = () => GALLERY_AUTO.forEach(cfg => { discover(cfg).catch(() => {}); });
   const grid = document.querySelector(".gallery-grid");
   if (grid && "IntersectionObserver" in window) {
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); runAll(); } }, { rootMargin: "200px 0px" });
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); runAll(); } }, { rootMargin: "100% 0px" });
     io.observe(grid);
   } else runAll();
 })();
@@ -1474,7 +1476,7 @@ updateScrollOrbit(true);
     return k < 0 ? "" : base + "." + exts[k];
   };
 
-  (async () => {
+  const loadPairs = async () => {
     const checks = await Promise.all(thumbs.slice().map(async el => ({   // pairs declared in index.html: checked all at once, so the counter shows the full number straight away
       el, good: (await probe(el.dataset.before)) && (await probe(el.dataset.after))
     })));
@@ -1513,7 +1515,17 @@ updateScrollOrbit(true);
       });
       limit = Math.max(limit, ...found.map(h => h.n)) + BA_GAP;
     }
-  })();
+  };
+  /* image existence checks (30 HEAD requests) wait until the Before/After section is within reach,
+     instead of running at boot while the intro is still loading */
+  let pairsStarted = false;
+  const startPairs = () => { if (pairsStarted) return; pairsStarted = true; loadPairs().catch(() => {}); };
+  if ("IntersectionObserver" in window) {
+    const pio = new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) { pio.disconnect(); startPairs(); }
+    }, { rootMargin: "100% 0px" });
+    pio.observe(stage);
+  } else startPairs();
 
   scrubTarget = scrubTo(scrubProgress());
   setP(scrubTarget);
@@ -1790,8 +1802,10 @@ updateScrollOrbit(true);
         return;
       }
       v.closest("figure")?.classList.add("is-broken");
+      v.closest("figure")?.classList.remove("tm-pending");
     });
     v.addEventListener("loadeddata", () => {                              // tiny snapshot of the first frame: used by the glass reflection
+      v.closest("figure")?.classList.remove("tm-pending");
       try {
         const c = document.createElement("canvas"), k = 160 / Math.max(v.videoWidth, v.videoHeight, 1);
         c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
@@ -1804,7 +1818,8 @@ updateScrollOrbit(true);
 
   sliders.forEach(slider => {
     const vids = [...slider.querySelectorAll("video")];
-    vids.forEach(v => { if (v.dataset.src && !v.poster) v.poster = v.dataset.src.replace(/\.(webm|mp4)$/i, ".jpg"); });   // optional poster: VFX/rm1.jpg next to rm1.webm shows instantly (if the file is missing nothing changes)
+    /* posters are attached only when the slider is near the screen (see update), not for every clip at boot */
+    vids.forEach(v => { const f = v.closest("figure"); if (f) f.classList.add("tm-pending"); });
     let near = false, shown = false, hovered = false, lastActive = null, skipT = 0, reflT = 0;
     const nextBtn = slider.querySelector(".next"), advance = () => nextBtn && nextBtn.click();
     const canHover = matchMedia("(hover:hover)").matches;
@@ -1863,7 +1878,8 @@ updateScrollOrbit(true);
       syncRefl(active, !!(shown && !document.hidden && active && active.dataset.armed && !active.closest("figure").classList.contains("is-broken")));
       vids.forEach((v, i) => {
         const d = Math.abs(i - ai), ring = Math.min(d, n - d);          // distance on the carousel ring
-        if (near && ring <= 1) {                                        // only the visible slide and its two neighbours are fetched
+        if (near && !document.body.classList.contains("gate-locked") && ring <= 1) {                 // only the visible slide and its two neighbours are fetched
+          if (v.dataset.src && !v.poster) { const u = v.dataset.src.replace(/\.(webm|mp4)$/i, ".jpg"); if (v.dataset.poster || u) v.poster = v.dataset.poster || u; }
           arm(v);
           if ((v === active || i === (ai + 1) % n) && v.preload !== "auto") v.preload = "auto";   // the playing clip and the NEXT one are fully buffered ahead of time (no wait when the carousel moves on)
         }
@@ -1876,32 +1892,25 @@ updateScrollOrbit(true);
       v.addEventListener("canplay", update);
       v.addEventListener("loadeddata", update);
     });
-    // Buffer early: large rootMargin so clips start while user is still in About/Services
-    new IntersectionObserver(es => { near = es[0].isIntersecting; update(); }, { rootMargin: "2200px 0px 800px 0px" }).observe(slider);
+    // buffer ~1 viewport ahead so clips start before the slider enters view (and right away on a direct jump)
+    new IntersectionObserver(es => { near = es[0].isIntersecting; update(); }, { rootMargin: "100% 0px" }).observe(slider);
     new IntersectionObserver(es => { shown = es[0].isIntersecting; update(); }, { threshold: 0.05, rootMargin: "200px 0px" }).observe(slider);
     new MutationObserver(update).observe(slider.querySelector(".slides"), { attributes: true, subtree: true, attributeFilter: ["class"] });
     document.addEventListener("visibilitychange", update);
-    // After enter gate / first paint: arm active + next clip immediately (no wait for IO race)
-    const boot = () => {
-      const active = slider.querySelector("figure.is-active video") || vids[0];
-      if (active) arm(active);
-      const ai = Math.max(0, vids.indexOf(active));
-      const nxt = vids[(ai + 1) % vids.length];
-      if (nxt && nxt !== active) arm(nxt);
-      near = true;
-      update();
-    };
+    // After the gate opens just re-check: the clips arm only once the slider is within one viewport (near above)
+    const wake = () => update();
     if (document.body.classList.contains("gate-locked")) {
-      const once = () => { if (!document.body.classList.contains("gate-locked")) { boot(); document.removeEventListener("click", once, true); } };
+      const once = () => { if (!document.body.classList.contains("gate-locked")) { wake(); document.removeEventListener("click", once, true); document.removeEventListener("keydown", once, true); } };
       document.addEventListener("click", once, true);
+      document.addEventListener("keydown", once, true);
       // also poll briefly in case enter was keyboard
       let n = 0;
       const poll = setInterval(() => {
         n++;
-        if (!document.body.classList.contains("gate-locked") || n > 40) { clearInterval(poll); boot(); }
+        if (!document.body.classList.contains("gate-locked") || n > 40) { clearInterval(poll); wake(); }
       }, 400);
     } else {
-      setTimeout(boot, 80);
+      setTimeout(wake, 80);
     }
     slider.addEventListener("contextmenu", e => { if (e.target.closest("video")) e.preventDefault(); });
     slider.addEventListener("dragstart", e => { if (e.target.closest("video")) e.preventDefault(); });
@@ -2003,12 +2012,18 @@ updateScrollOrbit(true);
   let welcomed = false;
   let welcomeAudio = null;
   try {
-    welcomeAudio = new Audio("audio/welcome.mp3");
-    welcomeAudio.preload = "metadata";
+    /* not fetched at page load: the 61 KB welcome clip starts loading on the first hover/tap on Enter (or on click) */
+    welcomeAudio = new Audio();
+    welcomeAudio.preload = "none";
     welcomeAudio.playsInline = true;
     welcomeAudio.setAttribute("playsinline", "");
     welcomeAudio.volume = 0.52;
+    welcomeAudio.src = "audio/welcome.mp3";
   } catch (_) {}
+  if (gateBtn && welcomeAudio) {
+    const warmWelcome = () => { try { welcomeAudio.preload = "auto"; welcomeAudio.load(); } catch (_) {} };
+    ["pointerenter", "pointerdown", "touchstart"].forEach(ev => gateBtn.addEventListener(ev, warmWelcome, { once: true, passive: true }));
+  }
 
   if (gate) document.body.classList.add("gate-locked");
 

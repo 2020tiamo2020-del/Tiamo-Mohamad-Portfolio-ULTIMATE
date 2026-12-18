@@ -118,7 +118,7 @@ const VIDEOS = [
     el.rel = "noopener noreferrer";
     el.tabIndex = 0;
     el.style.visibility = "hidden";
-    el.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
+    el.innerHTML = '<img class="tm-pending" alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
     ring.appendChild(el);
     pool.push({
       el, j,
@@ -168,10 +168,12 @@ const VIDEOS = [
     } catch (_) {}
   };
 
+  /* posters + preloads stay off until the YouTube section is one viewport away (or the visitor jumps to it) */
+  let mediaNear = false;
   /* small preload cache: the next thumbs beyond the visible window */
   const preloaded = new Map();
   const preloadOne = v => {
-    if (!v || !v.thumb || preloaded.has(v.thumb)) return;
+    if (!mediaNear || !v || !v.thumb || preloaded.has(v.thumb)) return;
     if (preloaded.size > 40) preloaded.clear();
     const im = new Image();
     im.decoding = "async";
@@ -197,7 +199,17 @@ const VIDEOS = [
     it.dataI = di; it.vid = v;
     const href = "https://www.youtube.com/watch?v=" + v.id;
     if (it.el.getAttribute("href") !== href) it.el.setAttribute("href", href);
-    if (it.img.getAttribute("src") !== v.thumb) it.img.setAttribute("src", v.thumb);
+    if (mediaNear) {
+      if (it.img.getAttribute("src") !== v.thumb) {
+        it.img.classList.add("tm-pending");
+        it.img.onload = it.img.onerror = () => it.img.classList.remove("tm-pending");
+        it.img.setAttribute("src", v.thumb);
+      }
+      if (it.img.complete && it.img.naturalWidth) it.img.classList.remove("tm-pending");
+    } else {
+      it.img.classList.add("tm-pending");
+      if (it.img.hasAttribute("src")) it.img.removeAttribute("src");
+    }
     it.el.dataset.p = v.pl;
     it.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
     it.el.classList.add("yt-" + v.pl);
@@ -226,6 +238,24 @@ const VIDEOS = [
     app.style.setProperty("--ac-rgb", PL[v.pl].rgb);
     pdescs.forEach(p => { p.hidden = p.dataset.f !== v.pl; });
     preloadAround(layout.list, mod(layout.list.indexOf(v), layout.n), 8, 3);
+  };
+
+  let mediaArmed = false, mediaWaiting = false;
+  const armMedia = () => {
+    if (mediaArmed || mediaWaiting) return;
+    if (document.body.classList.contains("gate-locked")) {
+      mediaWaiting = true; let n = 0;
+      const t = setInterval(() => {
+        if (!document.body.classList.contains("gate-locked") || ++n > 60) {
+          clearInterval(t); mediaWaiting = false;
+          if (!document.body.classList.contains("gate-locked")) armMedia();
+        }
+      }, 250);
+      return;
+    }
+    mediaArmed = true; mediaNear = true;
+    pool.forEach(it => { if (it.vid && it.dataI >= 0) applyCard(it, it.dataI); });
+    if (activeCard && activeCard.vid) updateActivePanel(activeCard.vid);
   };
 
   const setActiveCard = (it, force) => {
@@ -647,6 +677,15 @@ const VIDEOS = [
   };
   addEventListener("scroll", () => { if (!pRaf) pRaf = requestAnimationFrame(parallax); }, { passive: true });
   parallax();
+
+  /* start poster loading one viewport ahead (or immediately when the section is the target) */
+  if ("IntersectionObserver" in window) {
+    const mio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { mio.disconnect(); armMedia(); } }, { rootMargin: "100% 0px" });
+    mio.observe(sec);
+  } else armMedia();
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#youtube"]'); if (a) armMedia(); }, true);
+  addEventListener("hashchange", () => { if (location.hash === "#youtube") armMedia(); });
+  if (location.hash === "#youtube") armMedia();
 
   /* entrance + in-view gate */
   if ("IntersectionObserver" in window) {

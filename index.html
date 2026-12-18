@@ -38,6 +38,15 @@
 })();
 </script>
 
+<style id="tm-lazy-style">
+@keyframes tmShimmer{0%{background-position:-180% 0}100%{background-position:280% 0}}
+.tm-pending{background-color:#0b0814!important;background-image:linear-gradient(100deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.09) 42%,rgba(190,160,255,.10) 50%,rgba(255,255,255,0) 68%)!important;background-size:220% 100%!important;background-repeat:no-repeat!important;animation:tmShimmer 1.7s linear infinite}
+.video-frame.tm-pending a{background-color:#0b0814;background-image:linear-gradient(100deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.09) 42%,rgba(190,160,255,.10) 50%,rgba(255,255,255,0) 68%);background-size:220% 100%;background-repeat:no-repeat;animation:tmShimmer 1.7s linear infinite}
+#creation .cr-tile:not(.ld) .cr-img{background-color:#0b0814;background-image:linear-gradient(100deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.09) 42%,rgba(190,160,255,.10) 50%,rgba(255,255,255,0) 68%);background-size:220% 100%;background-repeat:no-repeat;animation:tmShimmer 1.7s linear infinite}
+#work .media-open img.tm-pending,#beforeafter .ba-img.tm-pending,.about-photo img.tm-pending,.cert-badge img.tm-pending,.fm-card img.tm-pending,#work .video-frame.tm-pending a{background-color:#0b0814!important;background-image:linear-gradient(100deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.09) 42%,rgba(190,160,255,.10) 50%,rgba(255,255,255,0) 68%)!important;background-size:220% 100%!important;background-repeat:no-repeat!important;animation:tmShimmer 1.7s linear infinite}
+.yt-hcard img.tm-pending{background-color:#0b0817!important;background-image:linear-gradient(100deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.09) 42%,rgba(190,160,255,.10) 50%,rgba(255,255,255,0) 68%)!important;background-size:220% 100%!important;background-repeat:no-repeat!important;animation:tmShimmer 1.7s linear infinite}
+@media(prefers-reduced-motion:reduce){.tm-pending,.video-frame.tm-pending a,#creation .cr-tile:not(.ld) .cr-img,.yt-hcard img.tm-pending{animation:none}}
+</style>
 <meta name="description" content="Tiamo Mohamad is an AI Artist, Photoshop Designer, Video Creator &amp; VFX artist creating cinematic visuals, photo manipulation, reels, web design, book covers and creative digital experiences.">
 <title>Tiamo Mohamad | AI Artist, Photoshop Designer &amp; Video Creator</title>
 <!-- Offline: web fonts are self-hosted in fonts.css (no external font request) -->
@@ -69,7 +78,6 @@
 <link rel="stylesheet" href="services-stage.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="services-stage.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="services-scenes.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="services-scenes.min.css?v=m1"></noscript>
 <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
-<link rel="prefetch" href="audio/welcome.mp3"><link rel="prefetch" href="audio/lang.mp3">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tiamo Mohamad">
@@ -599,11 +607,11 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 <main id="home">
 <section class="hero reveal"><div class="hero-copy"><div class="eyebrow"><i></i><span data-en="CREATIVE DIGITAL PORTFOLIO" data-ar="ملف أعمال إبداعي رقمي">CREATIVE DIGITAL PORTFOLIO</span></div><h1 data-en="Turning ideas into <em>visual stories.</em>" data-ar="أحوّل الأفكار إلى <em>قصص بصرية.</em>">Turning ideas into <em>visual stories.</em></h1><p class="role">AI Artist <b>•</b> Photoshop Designer <b>•</b> Video Creator <b>•</b> VFX</p><p class="lead" data-en="AI visuals, photo manipulation, cinematic videos, reels, advertising, graphic design, documents and modern CV design — crafted with a personal signature." data-ar="صور بالذكاء الاصطناعي، دمج وتعديل الصور، فيديوهات سينمائية، ريلز، إعلانات، تصميم جرافيك، مستندات وسيرة ذاتية (CV) عصرية — بتنفيذ يحمل بصمتي الخاصة.">AI visuals, photo manipulation, cinematic videos, reels, advertising, graphic design, documents and modern CV design — crafted with a personal signature.</p><div class="hero-actions"><a class="btn primary magnetic" href="#work" data-en="Explore My Work" data-ar="شاهد أعمالي">Explore My Work</a><a class="btn ghost magnetic" href="https://wa.me/201278536645?text=Hello%20Tiamo%20%F0%9F%91%8B%20I%20found%20your%20portfolio%20and%20I'd%20like%20to%20discuss%20a%20creative%20project." target="_blank" rel="noopener" data-en="Start a Project ↗" data-ar="ابدأ مشروعك ↖">Start a Project ↗</a></div></div>
 <div class="hero-visual"><div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o4"></div><div class="orbit o3"></div><div class="core" id="tmOrb" role="button" tabindex="0" aria-pressed="false" aria-label="Play music"><span class="tm-phones" aria-hidden="true"><i class="ph-band"></i><i class="ph-band-glow"></i><i class="ph-cup ph-l"><i class="ph-core"></i></i><i class="ph-cup ph-r"><i class="ph-core"></i></i><i class="ph-neon n1"></i><i class="ph-neon n2"></i><i class="ph-neon n3"></i></span><span>TM</span><div class="core-ico" aria-hidden="true"><i class="ico-play"></i><div class="ico-eq"><i></i><i></i><i></i><i></i><i></i></div></div><small data-en='<i class="lbl-idle">BEYOND</i><i class="lbl-play">♪ PLAYING</i>' data-ar='<i class="lbl-idle">ما وراء الخيال</i><i class="lbl-play">♪ يعمل الآن</i>'><i class="lbl-idle">BEYOND</i><i class="lbl-play">♪ PLAYING</i></small><i class="wave w1"></i><i class="wave w2"></i><i class="wave w3"></i></div><div class="core-hint" aria-hidden="true" data-en="♪ Tap to play" data-ar="♪ اضغط للتشغيل">♪ Tap to play</div><div class="neon-star s1"></div><div class="neon-star s2"></div><div class="neon-star s3"></div><div class="neon-star s4"></div><div class="neon-star s5"></div><div class="floating-tag t1">AI / ART</div><div class="floating-tag t2">PS / VFX</div><div class="floating-tag t3">VIDEO</div></div></section>
-<section id="about" class="section"><div class="section-kicker" data-en="01 / ABOUT" data-ar="01 / عنّي">01 / ABOUT</div><div class="section-title"><h2 data-en="A creative signature, built across <em>image & motion.</em>" data-ar="بصمة إبداعية تجمع بين <em>الصورة والحركة.</em>">A creative signature, built across <em>image & motion.</em></h2><p data-en="I’m Tiamo Mohamad — an independent visual creator combining AI, Photoshop, compositing, color work and motion to build visuals that feel cinematic, modern and memorable. Every project starts with understanding your idea, and ends with careful details, balanced colors and a finish that reflects your vision. Whether it is a single image, a short reel or a full ad, the goal is the same: work that stands out and speaks for itself." data-ar="أنا تيامو محمد، صانع محتوى بصري مستقل، أجمع بين الذكاء الاصطناعي والفوتوشوب والدمج وتصحيح الألوان والحركة لصناعة أعمال عصرية بطابع سينمائي وبصمة واضحة. يبدأ كل مشروع بفهم فكرتك، وينتهي بتفاصيل دقيقة وألوان متوازنة وإخراج يعبّر عن رؤيتك. سواء كان العمل صورةً واحدة أو ريلًا قصيرًا أو إعلانًا كاملًا، فالهدف واحد: عمل مميز يتحدث عن نفسه.">I’m Tiamo Mohamad — an independent visual creator combining AI, Photoshop, compositing, color work and motion to build visuals that feel cinematic, modern and memorable. Every project starts with understanding your idea, and ends with careful details, balanced colors and a finish that reflects your vision. Whether it is a single image, a short reel or a full ad, the goal is the same: work that stands out and speaks for itself.</p><div class="cert" id="certBlock"><div class="cert-badge"><picture><source srcset="images/cert-badge.webp" type="image/webp"><img src="images/cert-badge.png" width="124" height="175" alt="Certified professional seal" loading="lazy" decoding="async"></picture></div><div class="cert-body"><span class="cert-kicker" data-en="CERTIFICATE • 01" data-ar="شهادة • ١">CERTIFICATE • 01</span><h3 class="cert-title" data-en="Certificate of Excellence" data-ar="شهادة تميّز">Certificate of Excellence</h3><div class="cert-sub" data-en="Professional standard in visual creation" data-ar="مستوى احترافي في الصناعة البصرية">Professional standard in visual creation</div><div class="cert-presented" data-en="PROUDLY PRESENTED TO" data-ar="تُمنح بفخر إلى">PROUDLY PRESENTED TO</div><div class="cert-name">Tiamo Mohamad</div><div class="cert-text" data-en="In recognition of outstanding dedication, creativity and professional excellence in AI art, Photoshop design and cinematic VFX." data-ar="تقديرًا للتفاني والإبداع والتميّز المهني في فن الذكاء الاصطناعي وتصميم الفوتوشوب والمؤثرات السينمائية.">In recognition of outstanding dedication, creativity and professional excellence in AI art, Photoshop design and cinematic VFX.</div><div class="cert-foot"><div class="cert-sign"><svg viewBox="0 0 104 36" fill="none" stroke="#f3e7c4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c9-3 16-3 22-1-5 1-8 8-9 15-1 4 1 6 4 4 5-3 8-10 7-14-1-4-6-1-6 6 0 5 3 6 6 3l5-6c0 4 1 6 4 5 4-1 6-6 8-6 2 0 1 5 4 5 3 0 5-6 8-5 3 1 2 5 5 4 6-2 10-8 16-9"/><path d="M12 31c20-5 48-5 90-2" stroke-width="1" opacity=".7"/></svg><small data-en="CREATIVE DIRECTOR • 2026 · 2027" data-ar="مدير إبداعي • ٢٠٢٦ · ٢٠٢٧">CREATIVE DIRECTOR • 2026 · 2027</small></div><div class="cert-icons"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><i data-en="QUALITY" data-ar="جودة">QUALITY</i></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.7 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg><i data-en="CREATIVITY" data-ar="إبداع">CREATIVITY</i></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><i data-en="GLOBAL" data-ar="عالمي">GLOBAL</i></span></div></div></div></div></div><div class="about-photo">
+<section id="about" class="section"><div class="section-kicker" data-en="01 / ABOUT" data-ar="01 / عنّي">01 / ABOUT</div><div class="section-title"><h2 data-en="A creative signature, built across <em>image & motion.</em>" data-ar="بصمة إبداعية تجمع بين <em>الصورة والحركة.</em>">A creative signature, built across <em>image & motion.</em></h2><p data-en="I’m Tiamo Mohamad — an independent visual creator combining AI, Photoshop, compositing, color work and motion to build visuals that feel cinematic, modern and memorable. Every project starts with understanding your idea, and ends with careful details, balanced colors and a finish that reflects your vision. Whether it is a single image, a short reel or a full ad, the goal is the same: work that stands out and speaks for itself." data-ar="أنا تيامو محمد، صانع محتوى بصري مستقل، أجمع بين الذكاء الاصطناعي والفوتوشوب والدمج وتصحيح الألوان والحركة لصناعة أعمال عصرية بطابع سينمائي وبصمة واضحة. يبدأ كل مشروع بفهم فكرتك، وينتهي بتفاصيل دقيقة وألوان متوازنة وإخراج يعبّر عن رؤيتك. سواء كان العمل صورةً واحدة أو ريلًا قصيرًا أو إعلانًا كاملًا، فالهدف واحد: عمل مميز يتحدث عن نفسه.">I’m Tiamo Mohamad — an independent visual creator combining AI, Photoshop, compositing, color work and motion to build visuals that feel cinematic, modern and memorable. Every project starts with understanding your idea, and ends with careful details, balanced colors and a finish that reflects your vision. Whether it is a single image, a short reel or a full ad, the goal is the same: work that stands out and speaks for itself.</p><div class="cert" id="certBlock"><div class="cert-badge"><picture><source data-srcset="images/cert-badge.webp" type="image/webp"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="images/cert-badge.png" width="124" height="175" alt="Certified professional seal" loading="lazy" decoding="async"></picture></div><div class="cert-body"><span class="cert-kicker" data-en="CERTIFICATE • 01" data-ar="شهادة • ١">CERTIFICATE • 01</span><h3 class="cert-title" data-en="Certificate of Excellence" data-ar="شهادة تميّز">Certificate of Excellence</h3><div class="cert-sub" data-en="Professional standard in visual creation" data-ar="مستوى احترافي في الصناعة البصرية">Professional standard in visual creation</div><div class="cert-presented" data-en="PROUDLY PRESENTED TO" data-ar="تُمنح بفخر إلى">PROUDLY PRESENTED TO</div><div class="cert-name">Tiamo Mohamad</div><div class="cert-text" data-en="In recognition of outstanding dedication, creativity and professional excellence in AI art, Photoshop design and cinematic VFX." data-ar="تقديرًا للتفاني والإبداع والتميّز المهني في فن الذكاء الاصطناعي وتصميم الفوتوشوب والمؤثرات السينمائية.">In recognition of outstanding dedication, creativity and professional excellence in AI art, Photoshop design and cinematic VFX.</div><div class="cert-foot"><div class="cert-sign"><svg viewBox="0 0 104 36" fill="none" stroke="#f3e7c4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c9-3 16-3 22-1-5 1-8 8-9 15-1 4 1 6 4 4 5-3 8-10 7-14-1-4-6-1-6 6 0 5 3 6 6 3l5-6c0 4 1 6 4 5 4-1 6-6 8-6 2 0 1 5 4 5 3 0 5-6 8-5 3 1 2 5 5 4 6-2 10-8 16-9"/><path d="M12 31c20-5 48-5 90-2" stroke-width="1" opacity=".7"/></svg><small data-en="CREATIVE DIRECTOR • 2026 · 2027" data-ar="مدير إبداعي • ٢٠٢٦ · ٢٠٢٧">CREATIVE DIRECTOR • 2026 · 2027</small></div><div class="cert-icons"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><i data-en="QUALITY" data-ar="جودة">QUALITY</i></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.7 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg><i data-en="CREATIVITY" data-ar="إبداع">CREATIVITY</i></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><i data-en="GLOBAL" data-ar="عالمي">GLOBAL</i></span></div></div></div></div></div><div class="about-photo">
 <div class="about-float">
 <picture>
-  <source srcset="images/tiamo-about.png" type="image/png">
-  <img src="images/tiamo.jpg" alt="Tiamo Mohamad" loading="lazy" decoding="async">
+  <source data-srcset="images/tiamo-about.png" type="image/png">
+  <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="images/tiamo.jpg" alt="Tiamo Mohamad" loading="lazy" decoding="async">
 </picture>
 <div class="about-cap"><i class="cap-dot" aria-hidden="true"></i><b data-en="Tiamo Mohamad" data-ar="تيامو محمد">Tiamo Mohamad</b><span class="cap-sep" aria-hidden="true"></span><em data-en="AI Artist · Photoshop · VFX" data-ar="فنان ذكاء اصطناعي · فوتوشوب · VFX">AI Artist · Photoshop · VFX</em></div>
 </div>
@@ -741,14 +749,88 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 </footer><button class="music-mini" id="tmMini" type="button" aria-label="Pause music" tabindex="-1"><span class="mm-phones" aria-hidden="true"><i class="mm-band"></i><i class="mm-cup mm-l"></i><i class="mm-cup mm-r"></i><i class="mm-led mm-led-l"></i><i class="mm-led mm-led-r"></i></span><span class="mm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
 <button class="scroll-orbit" id="scrollOrbit" type="button" aria-label="Scroll to bottom"><span class="scroll-orbit-core">⌄</span><span class="scroll-orbit-ring"></span><span class="scroll-orbit-label" data-en="DOWN" data-ar="لأسفل">DOWN</span></button>
 <div class="media-lightbox" id="mediaLightbox" role="dialog" aria-modal="true" aria-label="Image viewer" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="Close">×</button><button class="lightbox-prev" type="button" aria-label="Previous">‹</button><button class="lightbox-next" type="button" aria-label="Next">›</button><div class="lightbox-stage"><img id="lightboxImage" alt="" loading="lazy" decoding="async"><div class="lightbox-count" id="lightboxCount" aria-live="polite"></div><div class="lightbox-caption" data-en="CLICK OUTSIDE TO CLOSE · ESC" data-ar="اضغط خارج الصورة للإغلاق · ESC">CLICK OUTSIDE TO CLOSE · ESC</div></div></div><div id="toastHost" class="toast-host" aria-live="polite" aria-relevant="additions"></div>
-<script src="tm-intro.min.js?v=c4" defer></script><script src="script.min.js?v=m4" defer></script>
+<script id="tm-lazy">
+/* Speed + no layout shift:
+   - the 1 MB about portrait starts loading after Enter, when About is within a viewport
+   - every below-the-fold lazy picture keeps its exact box and shows a subtle shimmer until it arrives
+   - work / gallery pictures are pushed to load when they are one viewport away (or at once on a direct jump) */
+(function(){
+  var aboutPic=document.querySelector(".about-photo picture"), aboutSrc=aboutPic&&aboutPic.querySelector("source[data-srcset]"), aboutImg=aboutPic&&aboutPic.querySelector("img[data-src]");
+  var aboutArmed=false, aboutLoaded=false;
+  var loadAbout=function(){
+    if(aboutLoaded||!aboutImg)return; aboutLoaded=true;
+    if(aboutSrc&&!aboutSrc.srcset){aboutSrc.srcset=aboutSrc.getAttribute("data-srcset"); aboutSrc.removeAttribute("data-srcset");}
+    if(aboutImg.getAttribute("data-src")){aboutImg.src=aboutImg.getAttribute("data-src"); aboutImg.removeAttribute("data-src");}
+  };
+  var mark=function(img){
+    if(!img)return;
+    var done=function(){ img.classList.remove("tm-pending"); };
+    img.addEventListener("load",done,{once:true}); img.addEventListener("error",done,{once:true});
+    if(img.complete&&img.naturalWidth) done(); else img.classList.add("tm-pending");
+  };
+  var imgs=document.querySelectorAll("#work .media-open img, #work .video-frame, #beforeafter .ba-img, .fm-card img");
+  imgs.forEach(function(el){ if(el.tagName==="IMG") mark(el); });
+  if(aboutImg){
+    aboutImg.classList.add("tm-pending");
+    aboutImg.addEventListener("load",function(){ if((aboutImg.getAttribute("src")||"").indexOf("data:")===0)return; aboutImg.classList.remove("tm-pending"); });
+    aboutImg.addEventListener("error",function(){ aboutImg.classList.remove("tm-pending"); },{once:true});
+  }
+  var certPic=document.querySelector(".cert-badge picture"), certSrc=certPic&&certPic.querySelector("source[data-srcset]"), certImg=certPic&&certPic.querySelector("img[data-src]");
+  var loadCert=function(){
+    if(!certImg||certImg.getAttribute("src").indexOf("data:")!==0)return;
+    if(certSrc&&!certSrc.srcset){certSrc.srcset=certSrc.getAttribute("data-srcset"); certSrc.removeAttribute("data-srcset");}
+    certImg.src=certImg.getAttribute("data-src"); certImg.removeAttribute("data-src");
+  };
+  if(certImg){
+    certImg.classList.add("tm-pending");
+    certImg.addEventListener("load",function(){ if((certImg.getAttribute("src")||"").indexOf("data:")===0)return; certImg.classList.remove("tm-pending"); });
+    certImg.addEventListener("error",function(){ certImg.classList.remove("tm-pending"); },{once:true});
+  }
+  var arm=function(){
+    if(aboutArmed)return; aboutArmed=true;
+    if(aboutPic){
+      if("IntersectionObserver" in window){
+        var aio=new IntersectionObserver(function(es){ if(es.some(function(e){return e.isIntersecting;})){aio.disconnect();loadAbout();} },{rootMargin:"100% 0px"});
+        aio.observe(aboutPic);
+      } else loadAbout();
+    }
+    if(certPic){
+      if("IntersectionObserver" in window){
+        var cio=new IntersectionObserver(function(es){ if(es.some(function(e){return e.isIntersecting;})){cio.disconnect();loadCert();} },{rootMargin:"100% 0px"});
+        cio.observe(certPic);
+      } else loadCert();
+    }
+    if("IntersectionObserver" in window){
+      var wio=new IntersectionObserver(function(es){
+        es.forEach(function(e){
+          if(!e.isIntersecting)return;
+          var im=e.target; wio.unobserve(im);
+          try{ im.loading="eager"; }catch(_){}
+        });
+      },{rootMargin:"100% 0px"});
+      document.querySelectorAll("#work img[loading='lazy']").forEach(function(im){ wio.observe(im); });
+    }
+  };
+  var whenOpen=function(){
+    if(document.body.classList.contains("gate-locked")){
+      var t=setInterval(function(){ if(!document.body.classList.contains("gate-locked")){ clearInterval(t); arm(); } },250);
+      setTimeout(function(){ clearInterval(t); arm(); },15000);
+      return;
+    }
+    arm();
+  };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", whenOpen, {once:true});
+  else whenOpen();
+})();
+</script>
+<script src="tm-intro.min.js?v=c5" defer></script><script src="script.min.js?v=m5" defer></script>
 <script id="tm-defer-scripts">
 /* Speed: the 22 page scripts below no longer download while the gate is still fetching its 5 textures / compiling WebGL,
    and they no longer hold the browser's load event (the tab spinner) either: they start the moment the page has
    finished loading (window load) — or after 5 s at the latest — in the exact order they had before.
    Same files, same order, same effects. */
 (function(){
-  var L=["creation.min.js?v=m1", "motion.min.js?v=m1", "enhance.min.js?v=m2", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m3", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=11", "journey.min.js?v=j10", "page-flight.js?v=10", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=5"];
+  var L=["creation.min.js?v=m2", "motion.min.js?v=m1", "enhance.min.js?v=m2", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m3", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=11", "journey.min.js?v=j10", "page-flight.js?v=11", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=6"];
   var started=false,dcl=false,loaded=false;
   document.addEventListener("DOMContentLoaded",function(){dcl=true},{once:true});
   addEventListener("load",function(){loaded=true},{once:true});

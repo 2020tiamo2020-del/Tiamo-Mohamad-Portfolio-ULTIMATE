@@ -13,9 +13,8 @@ const BATCH = 6, CK = "tm-cr-cache-v2", TTL = 6 * 3600 * 1000;
 let hintExt = null;
 const afterGate = fn => {
   const free = () => !document.body.classList.contains("gate-locked");
-  const go = () => setTimeout(fn, 900);
-  if (free()) { go(); return; }
-  let n = 0; const t = setInterval(() => { if (free() || ++n > 240) { clearInterval(t); go(); } }, 500);
+  if (free()) { setTimeout(fn, 0); return; }
+  let n = 0; const t = setInterval(() => { if (free() || ++n > 240) { clearInterval(t); setTimeout(fn, 400); } }, 300);
 };
 const loadCache = () => { try { if (/[?&]rescan/.test(location.search)) return null; const c = JSON.parse(localStorage.getItem(CK) || "null"); if (c && Date.now() - c.t < TTL && Array.isArray(c.items) && c.items.length) return c.items; } catch (e) {} return null; };
 const saveCache = () => { try { localStorage.setItem(CK, JSON.stringify({ t: Date.now(), items: items.map(i => ({ n: i.n, u: i.u, r: i.r })) })); } catch (e) {} };
@@ -88,7 +87,7 @@ const gapPx = () => (innerWidth <= 900 ? 9 : 14);
 const lazy = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return; const t = e.target; lazy.unobserve(t);
   const im = new Image(); im.onload = () => { t.firstChild.style.backgroundImage = "url('" + t.dataset.u + "')"; t.classList.add("ld"); }; im.onerror = () => t.classList.add("ld"); im.src = t.dataset.u;
-}), { root: wall, rootMargin: "400px 0px" }) : null;
+}), { root: wall, rootMargin: "100% 0px" }) : null;
 
 let secNear = !("IntersectionObserver" in window); const pending = [];
 if (!secNear) { const sio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { secNear = true; pending.splice(0).forEach(t => t.isConnected && lazy.observe(t)); sio.disconnect(); } }, { rootMargin: "1100px 0px" }); sio.observe(sec); }
@@ -155,9 +154,12 @@ const run = async () => {
   if (!firstShown || (cachedCount < 0 ? items.length > FIRST : items.length !== cachedCount)) { const wait = () => (rebuilding ? setTimeout(wait, 200) : rebuild()); wait(); }
 };
 if ("IntersectionObserver" in window) {
-  new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) afterGate(run); }, { rootMargin: "2600px 0px" }).observe(more);
-  /* do not wait for the visitor to arrive: start right after the page has loaded */
-  addEventListener("load", () => setTimeout(() => afterGate(run), 700));
+  /* discovery starts when the section is one viewport away (or immediately when it is targeted) */
+  const sio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { sio.disconnect(); afterGate(run); } }, { rootMargin: "100% 0px" });
+  sio.observe(sec);
+  if (/^#creation(?:$|[^a-z])/i.test(location.hash)) afterGate(run);
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#creation"]'); if (a) afterGate(run); }, true);
+  addEventListener("hashchange", () => { if (location.hash === "#creation") afterGate(run); });
   /* pause the drifting when the section is off screen */
   new IntersectionObserver(es => es.forEach(e => wall.classList.toggle("off", !e.isIntersecting)), { threshold: 0 }).observe(glass);
 } else afterGate(run);
