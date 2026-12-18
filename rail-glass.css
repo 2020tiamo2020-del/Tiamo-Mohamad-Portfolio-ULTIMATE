@@ -175,3 +175,10 @@ html .st-rail.rg.rg-open .rg-b.yt{overflow:visible}
 .rg-b.yt:hover::before,.rg-b.yt:focus-visible::before{opacity:1;translate:-50% 0}
 .rg-scene .ytp{fill:#ff2a46;stroke:rgba(255,255,255,.55)}
 }
+
+/* v11 fix — the three footer buttons (YouTube, Journey, WhatsApp) always visible in the open rail — no collapse */
+@media (min-width:1280px){
+html .st-rail.rg .rg-act-row{display:flex!important;justify-content:center!important;gap:5px!important;height:30px!important}
+html .st-rail.rg .rg-act-row .rg-b{max-width:30px!important;min-width:30px!important;width:30px!important;opacity:1!important;border-width:1px!important;margin-inline:0!important;visibility:visible!important;overflow:hidden}
+html .st-rail.rg .rg-act-row .rg-b.yt{overflow:hidden}
+}
