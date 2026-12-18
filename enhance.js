@@ -24,7 +24,7 @@
     if (reduced()) return;
     try {
       if (!window.Lenis) {
-        await loadScript("https://cdn.jsdelivr.net/npm/lenis@1.3.11/dist/lenis.min.js");
+        await loadScript("vendor/lenis.min.js");
       }
       if (!window.Lenis) return;
       /* Lando-style inertia: longer ease-out, responsive wheel */
@@ -82,7 +82,7 @@
     if (!hero || !host || !orb || reduced()) return;
 
     try {
-      const THREE = window.THREE || (await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"));
+      const THREE = window.THREE || (await import("vendor/three.module.min.js"));
       if (!THREE) return;
 
       const canvas = document.createElement("canvas");

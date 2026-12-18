@@ -41,7 +41,19 @@
 <meta name="description" content="Tiamo Mohamad is an AI Artist, Photoshop Designer, Video Creator &amp; VFX artist creating cinematic visuals, photo manipulation, reels, web design, book covers and creative digital experiences.">
 <title>Tiamo Mohamad | AI Artist, Photoshop Designer &amp; Video Creator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Cinzel:wght@500;600;700&family=Michroma&family=Oswald:wght@500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script id="tm-fonts">
+/* Speed: Google Fonts CSS is fetched in the background (fetch never holds the load event / the tab spinner)
+   and applied as a <style> the moment it arrives — same URL, same families and weights, same fonts.
+   If the fetch fails, a normal <link> is added after the page has finished loading. */
+(function(){
+  var u="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Cinzel:wght@500;600;700&family=Michroma&family=Oswald:wght@500;600&display=swap";
+  var done=false;
+  function late(){if(done)return;done=true;var l=document.createElement("link");l.rel="stylesheet";l.href=u;l.id="tm-google-fonts";document.head.appendChild(l);}
+  function apply(css){if(done)return;done=true;var st=document.createElement("style");st.id="tm-google-fonts";st.textContent=css;document.head.appendChild(st);}
+  function onFail(){if(document.readyState==="complete")late();else addEventListener("load",late,{once:true});}
+  try{fetch(u,{mode:"cors",credentials:"omit"}).then(function(r){return r.ok?r.text():Promise.reject();}).then(apply).catch(onFail);}catch(e){onFail();}
+})();
+</script>
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Cinzel:wght@500;600;700&family=Michroma&family=Oswald:wght@500;600&display=swap" rel="stylesheet"></noscript>
 <script>(function(){var n=7;window.__tmCss=function(){if(--n===0){try{window.dispatchEvent(new Event("resize"))}catch(e){}}}})()</script>
 <link rel="stylesheet" href="style.min.css?v=m1">
@@ -744,11 +756,12 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 <div class="media-lightbox" id="mediaLightbox" role="dialog" aria-modal="true" aria-label="Image viewer" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="Close">×</button><button class="lightbox-prev" type="button" aria-label="Previous">‹</button><button class="lightbox-next" type="button" aria-label="Next">›</button><div class="lightbox-stage"><img id="lightboxImage" alt="" loading="lazy" decoding="async"><div class="lightbox-count" id="lightboxCount" aria-live="polite"></div><div class="lightbox-caption" data-en="CLICK OUTSIDE TO CLOSE · ESC" data-ar="اضغط خارج الصورة للإغلاق · ESC">CLICK OUTSIDE TO CLOSE · ESC</div></div></div><div id="toastHost" class="toast-host" aria-live="polite" aria-relevant="additions"></div>
 <script src="tm-intro.min.js?v=c4" defer></script><script src="script.min.js?v=m3" defer></script>
 <script id="tm-defer-scripts">
-/* Speed: the 21 page scripts below no longer download while the gate is still fetching its 5 textures / compiling WebGL.
-   They start the moment the gate reaches 100% (window event "tm:ready", sent by tm-intro), in the exact order they had before.
-   Same files, same order, same effects. If the gate is missing, they start on window load + 0.8 s (or after 5 s at the latest). */
+/* Speed: the 22 page scripts below no longer download while the gate is still fetching its 5 textures / compiling WebGL,
+   and they no longer hold the browser's load event (the tab spinner) either: they start the moment the page has
+   finished loading (window load) — or after 5 s at the latest — in the exact order they had before.
+   Same files, same order, same effects. */
 (function(){
-  var L=["creation.min.js?v=m1", "motion.min.js?v=m1", "enhance.min.js?v=m1", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m3", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=11", "journey.min.js?v=j10", "page-flight.js?v=10", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=5"];
+  var L=["creation.min.js?v=m1", "motion.min.js?v=m1", "enhance.min.js?v=m2", "about-fx.min.js?v=m1", "about-reveal.min.js?v=m1", "creation-fx.min.js?v=m1", "story.min.js?v=m3", "work-stage.min.js?v=m1", "about-pin.min.js?v=m1", "about-link.min.js?v=m1", "services-scenes.min.js?v=m1", "services-stage.min.js?v=m1", "scenes.min.js?v=m1", "cine.min.js?v=m1", "nav-dock.min.js?v=m4", "rail-glass.js?v=11", "journey.min.js?v=j10", "page-flight.js?v=10", "contact-fx.min.js?v=m1", "findme-fan.js?v=10", "seams.js?v=5", "youtube.js?v=5"];
   var started=false,dcl=false,loaded=false;
   document.addEventListener("DOMContentLoaded",function(){dcl=true},{once:true});
   addEventListener("load",function(){loaded=true},{once:true});
@@ -767,8 +780,8 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
     last.addEventListener("load",fin);last.addEventListener("error",fin);
     setTimeout(fin,8000);
   }
-  addEventListener("tm:ready",go);
-  addEventListener("load",function(){setTimeout(go,800)});
+  addEventListener("load",function(){setTimeout(go,0)});
+  if(document.readyState==="complete")setTimeout(go,0);
   setTimeout(go,5000);
 })();
 </script>
