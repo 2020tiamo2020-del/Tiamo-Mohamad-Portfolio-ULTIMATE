@@ -1916,12 +1916,12 @@ updateScrollOrbit(true);
   const GOATCOUNTER_CODE = "tiamo";
   if (!GOATCOUNTER_CODE) return;
 
-  /* injected AFTER the page has finished loading: an ad-blocker / slow network on gc.zgo.at must not keep the browser tab spinning */
+  /* injected AFTER the page has finished loading; count.js itself is self-hosted in vendor/ (no external script request) */
   const loadGC = () => {
     const gc = document.createElement("script");
     gc.async = true;
     gc.dataset.goatcounter = "https://" + GOATCOUNTER_CODE + ".goatcounter.com/count";
-    gc.src = "https://gc.zgo.at/count.js";
+    gc.src = "vendor/goatcounter-count.js";
     document.head.appendChild(gc);
   };
   if (document.readyState === "complete") setTimeout(loadGC, 2500);
