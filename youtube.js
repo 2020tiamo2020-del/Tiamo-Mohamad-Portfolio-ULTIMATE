@@ -1,4 +1,4 @@
-/* 05 / YOUTUBE v9 — Gallery Helix (helix4: bidi-safe titles, emoji-free titles, drag lock-down) (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
+/* 05 / YOUTUBE v10 — Gallery Helix (helix5: drag never clicks through to page buttons/flight; posters load only after the intro gate and near the viewport) (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
    helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
    on the coil and projected by the stage perspective; every visible card is culled/faded so its
    bounding box can never leave the stage box, and the playlist column / active panel have their own
@@ -183,6 +183,12 @@ const setBidiText = (el, text, arClass) => {
   let lastInteract = 0, holdUntil = 0;
   let dragging = false, dragId = null, sx = 0, sy = 0, lx = 0, dragMoved = false, dragLastT = 0, supUntil = 0;
   let downX = 0, downY = 0, downT = 0, lastPX = 0, lastPY = 0, clickOk = true;
+  /* helix5: a click synthesised by a pointer gesture that started on the stage is never allowed to reach
+     anything outside it. Firefox (the owner's browser) dispatches the post-drag click to the element under
+     the pointer at release (ignoring pointer capture) — releasing a helix drag over the fixed #scrollOrbit
+     flight button started the page-flight scene. This window-capture gate (runs before page-flight's
+     document-capture listener) swallows any such click. */
+  let blockClickUntil = 0, ytDragClear = 0;
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
@@ -213,8 +219,10 @@ const setBidiText = (el, text, arClass) => {
   };
 
   /* small preload cache: the next thumbs beyond the visible window */
+  let mediaOn = false;                     /* false until: intro gate passed AND section near the viewport (no poster requests at boot) */
   const preloaded = new Map();
   const preloadOne = v => {
+    if (!mediaOn) return;
     if (!v || !v.thumb || preloaded.has(v.thumb)) return;
     if (preloaded.size > 40) preloaded.clear();
     const im = new Image();
@@ -243,8 +251,10 @@ const setBidiText = (el, text, arClass) => {
     const href = "https://www.youtube.com/watch?v=" + v.id;
     if (s.el.getAttribute("href") !== href) s.el.setAttribute("href", href);
     if (s.img.getAttribute("src") !== v.thumb) {
-      s.img.setAttribute("src", v.thumb);
-      preloadOne(v);
+      if (mediaOn) {
+        s.img.setAttribute("src", v.thumb);
+        preloadOne(v);
+      }
     }
     s.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
     s.el.classList.add("yt-" + v.pl);
@@ -271,7 +281,7 @@ const setBidiText = (el, text, arClass) => {
     pdescs.forEach(p => { p.hidden = p.dataset.f !== v.pl; });
     if (posCur) posCur.textContent = pad2(mod(vidI, layout.n) + 1);
     if (posTot) posTot.textContent = pad2(layout.n);
-    preloadAround(layout.list, mod(vidI, layout.n), 8, 3);
+    if (mediaOn) preloadAround(layout.list, mod(vidI, layout.n), 8, 3);
   };
 
   const setActive = (s) => {
@@ -537,6 +547,10 @@ const setBidiText = (el, text, arClass) => {
     downT = performance.now();
     dragMoved = false; clickOk = false; vel = 0; dragLastT = downT;
     lastInteract = downT; holdUntil = 0;
+    blockClickUntil = 0;
+    ytDragClear && clearTimeout(ytDragClear);
+    window.__ytDrag = true;                       /* exposed flag: pointer is down on the helix stage */
+    if (document.body) document.body.classList.add("yt-dragging");
     if (e.stopPropagation) e.stopPropagation();   /* keep page-level drag/scroll handlers out of the stage */
   };
   const dragMove = e => {
@@ -547,6 +561,7 @@ const setBidiText = (el, text, arClass) => {
       if (Math.hypot(dx, dy) < 5) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.2) { dragEnd(true); return; }   /* vertical gesture: page scroll, not a card click */
       dragMoved = true;
+      blockClickUntil = performance.now() + 420;
       clearHoverState();
       stage.classList.add("is-drag");
       stageWrap.classList.add("is-dragged");
@@ -580,6 +595,9 @@ const setBidiText = (el, text, arClass) => {
     else root.classList.remove("yt-hand");
     const dist = Math.hypot((lastPX || downX) - downX, (lastPY || downY) - downY);
     clickOk = !cancelled && !dragMoved && dist < 5 && (now - downT) <= 300;
+    if (!clickOk) blockClickUntil = now + 420;    /* swallow the post-drag click wherever Firefox sends it */
+    if (document.body) document.body.classList.remove("yt-dragging");
+    ytDragClear = setTimeout(() => { window.__ytDrag = false; }, 450);
     if (dragMoved) supUntil = now + 380;
     if (cancelled || now - dragLastT > 130) vel = 0;
     if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
@@ -600,6 +618,14 @@ const setBidiText = (el, text, arClass) => {
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     }
   }, true);
+  /* window capture (fires before every document/window bubble listener, page-flight's included) */
+  addEventListener("click", e => {
+    if (e.detail === 0) return;                   /* keyboard activation (Enter/Space) always allowed */
+    if (performance.now() > blockClickUntil) return;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }, true);
   const killDrag = e => { e.preventDefault(); e.stopPropagation(); };
   stageWrap.addEventListener("dragstart", killDrag, true);
   stageWrap.addEventListener("selectstart", e => e.preventDefault());
@@ -609,11 +635,11 @@ const setBidiText = (el, text, arClass) => {
 
   /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
   stageWrap.addEventListener("wheel", e => {
+    if (e.stopPropagation) e.stopPropagation();    /* a wheel on the stage never reaches page-level flight/scroll hooks */
     if (reduce) return;
     const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-    if (!dx) return;
+    if (!dx) return;                               /* vertical wheel: default page scroll continues untouched */
     e.preventDefault();
-    e.stopPropagation();
     tween = null;
     const k = e.deltaMode === 1 ? 32 : 1;
     const d = clamp(dx * k, -160, 160);
@@ -732,6 +758,32 @@ const setBidiText = (el, text, arClass) => {
   addEventListener("scroll", () => { if (!pRaf) pRaf = requestAnimationFrame(parallax); }, { passive: true });
   parallax();
 
+  /* posters + background image load only after the intro gate has been passed AND the section is near the
+     viewport (same 240px margin as the animation gate). Before this, zero poster requests are made. */
+  const gateUp = () => !!(document.body && document.body.classList.contains("gate-locked"));
+  const warmMedia = () => {
+    if (mediaOn || gateUp()) return;
+    mediaOn = true;
+    sec.classList.add("yt-warm");
+    for (let j = 0; j < POOL; j++) {
+      const s = slots[j];
+      if (s.vid && s.vid.thumb && s.img.getAttribute("src") !== s.vid.thumb) s.img.setAttribute("src", s.vid.thumb);
+    }
+    if (layout.m) preloadAround(layout.list, mod(activeSlot ? activeSlot.vidI : 0, layout.n), 8, 3);
+  };
+  const nearSection = () => {
+    const r = sec.getBoundingClientRect();
+    return r.top < innerHeight + 260 && r.bottom > -260;
+  };
+  const maybeWarm = () => { if (!mediaOn && !gateUp() && nearSection()) warmMedia(); };
+  if (document.body) {
+    if ("MutationObserver" in window) {
+      new MutationObserver(() => { if (!gateUp()) maybeWarm(); })
+        .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+    maybeWarm();
+  }
+
   /* entrance + in-view gate */
   if ("IntersectionObserver" in window) {
     const ioIn = new IntersectionObserver(es => {
@@ -743,12 +795,14 @@ const setBidiText = (el, text, arClass) => {
     ioIn.observe(sec);
     const io = new IntersectionObserver(es => {
       inView = es.some(e => e.isIntersecting);
+      if (inView) warmMedia();
       setRunning();
     }, { rootMargin: "240px 0px" });
     io.observe(sec);
   } else {
     sec.classList.add("yt-in", "yt-settled");
     inView = true;
+    warmMedia();
   }
   document.addEventListener("visibilitychange", setRunning);
 
@@ -787,6 +841,7 @@ const setBidiText = (el, text, arClass) => {
 
   /* init */
   app.classList.toggle("yt-reduce", reduce);
+  maybeWarm();
   measure();
   if (ctName) ctName.textContent = PL.all[lang()];
   if (ctNum) ctNum.textContent = String(VIDEOS.length);
