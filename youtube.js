@@ -1,10 +1,10 @@
-/* 05 / YOUTUBE v7 — Gallery Helix (fixed geometry, clipped stage): 25 posters on an endless vertical
+/* 05 / YOUTUBE v8 — Gallery Helix (fixed geometry, clipped stage; calm dwell rotation; melting bg edges; hand cursor): 25 posters on an endless vertical
    helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
    on the coil and projected by the stage perspective; every visible card is culled/faded so its
    bounding box can never leave the stage box, and the playlist column / active panel have their own
    reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon turns, cards
    leaving the hidden end are recycled with the next video. Playlist filter (All + 4), active panel,
-   auto-rotation (~0.11 turns/s, slows on hover), drag + inertia, side arrows, wheel, keyboard,
+   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), drag + inertia, side arrows, wheel, keyboard,
    position indicator, drag hint, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
    nav/side-rail veil transition (tick-click.wav for rail, playNavSound for nav), red dock mark. */
 
@@ -61,8 +61,10 @@ const VIDEOS = [
   const DPHI_SMALL = 54 * Math.PI / 180;/* 2–3 videos: wider step so they don't stack */
   const POOL = 22;                       /* only 22 poster elements ever exist in the DOM */
   const PERSP = 1600;                    /* must match perspective in youtube.css */
-  const AUTO_TURNS = 0.11;               /* auto-rotation: 0.11 turns/sec (≈0.69 rad/s) */
-  const HOVER_SLOW = 0.18;               /* hovering a card slows the drift right down */
+  const AUTO_TURNS = 0.037;              /* auto-rotation: 0.037 turns/sec (≈0.232 rad/s) → 1 card every ~3.1 s */
+  const HOVER_SLOW = 0.18;               /* hovering a card slows the drift right down (near-stop, ~17 s/card) */
+  const DWELL_EASE = 0.25;               /* gentle dwell: 0.75× speed at a centred card, 1.25× between cards (mean period ≈ 3.1 s) */
+  const SETTLE_HOLD = 4000;              /* ms the ribbon holds the first card after a playlist switch */
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mqReduce.matches;
 
@@ -151,7 +153,7 @@ const VIDEOS = [
   let activeSlot = null, hoverSlot = null;
   let running = false, rafId = 0, lastT = 0, inView = true;
   let vel = 0, tween = null, swap = null, swapFade = 1, pendingList = null;
-  let lastInteract = 0;
+  let lastInteract = 0, holdUntil = 0;
   let dragging = false, dragId = null, sx = 0, sy = 0, lx = 0, dragMoved = false, dragLastT = 0, supUntil = 0;
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
@@ -419,7 +421,7 @@ const VIDEOS = [
         }
       } else {
         swapFade = k;
-        if (k >= 1) { swap = null; swapFade = 1; lastInteract = now; }
+        if (k >= 1) { swap = null; swapFade = 1; lastInteract = now; holdUntil = now + SETTLE_HOLD; }
       }
       renderScene();
       rafId = requestAnimationFrame(frame);
@@ -438,9 +440,10 @@ const VIDEOS = [
         dp += vel * dt;
         vel *= Math.exp(-dt * 3.0);
       } else vel = 0;
-      if (inView && !layout.arc && now - lastInteract > 1500) {
+      if (inView && !layout.arc && now > holdUntil && now - lastInteract > 1500) {
         const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
-        dp += tps * (hoverSlot ? HOVER_SLOW : 1) * dt;
+        const dwell = layout.arc ? 1 : 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
+        dp += tps * dwell * (hoverSlot ? HOVER_SLOW : 1) * dt;
       }
     }
     if (dp) advance(dp);
@@ -464,6 +467,7 @@ const VIDEOS = [
   const stepVideo = dir => {
     if (reduce || swap) return;
     lastInteract = performance.now();
+    holdUntil = 0;
     if (layout.arc) {
       const n = layout.n;
       if (!n || !activeSlot) return;
@@ -489,7 +493,7 @@ const VIDEOS = [
     dragging = true; dragId = e.pointerId;
     sx = lx = e.clientX; sy = e.clientY;
     dragMoved = false; vel = 0; dragLastT = performance.now();
-    lastInteract = performance.now();
+    lastInteract = performance.now(); holdUntil = 0;
   };
   const dragMove = e => {
     if (!dragging || e.pointerId !== dragId) return;
@@ -500,6 +504,7 @@ const VIDEOS = [
       dragMoved = true;
       stage.classList.add("is-drag");
       stageWrap.classList.add("is-dragged");
+      root.classList.add("yt-drag");
       try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
       lastInteract = performance.now();
       advance(-dx / stepPx());
@@ -520,6 +525,7 @@ const VIDEOS = [
     dragging = false;
     dragId = null;
     stage.classList.remove("is-drag");
+    root.classList.remove("yt-drag");
     if (dragMoved) supUntil = performance.now() + 340;
     if (cancelled || performance.now() - dragLastT > 130) vel = 0;
     if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
@@ -536,6 +542,9 @@ const VIDEOS = [
     }
   }, true);
   stageWrap.addEventListener("dragstart", e => e.preventDefault());
+  /* show the native grab hand over the helix: hide the site's custom dot/ring there (see youtube.css) */
+  stage.addEventListener("pointerenter", e => { if (!reduce && e.pointerType !== "touch") root.classList.add("yt-hand"); });
+  stage.addEventListener("pointerleave", () => { root.classList.remove("yt-hand"); });
 
   /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
   stageWrap.addEventListener("wheel", e => {
@@ -548,7 +557,7 @@ const VIDEOS = [
     const d = clamp(dx * k, -160, 160);
     advance(-d * 0.004);
     vel = clamp(-d * 0.00005, -3, 3);
-    lastInteract = performance.now();
+    lastInteract = performance.now(); holdUntil = 0;
     kick();
   }, { passive: false });
 
@@ -597,7 +606,7 @@ const VIDEOS = [
     if (ctNum) ctNum.textContent = String(list.length);
     preloadAround(list, 0, 10, 2);
     if (opts && opts.sound) whoosh();
-    lastInteract = performance.now(); vel = 0; tween = null;
+    lastInteract = performance.now(); vel = 0; tween = null; holdUntil = 0;
     if (reduce) { applyList(list); return; }
     if (swap) { swap = null; }
     pendingList = list;
@@ -684,6 +693,7 @@ const VIDEOS = [
 
   const applyReduce = () => {
     reduce = mqReduce.matches;
+    root.classList.remove("yt-hand", "yt-drag");
     app.classList.toggle("yt-reduce", reduce);
     swap = null; swapFade = 1;
     if (reduce) {
