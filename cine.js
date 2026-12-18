@@ -93,9 +93,9 @@
         '<div class="cn-floor"><i class="cn-pool"></i><i class="cn-streaks"></i></div>' +
         '<div class="cn-words"></div>' +
         '<div class="cn-rig">' +
-          '<img class="cn-aura" alt="" src="' + ASSET + 'aura.webp" decoding="async">' +
-          '<img class="cn-refl" alt="" src="' + ASSET + 'rider.webp" decoding="async">' +
-          '<img class="cn-rider" alt="" src="' + ASSET + 'rider.webp" decoding="async">' +
+          '<img class="cn-aura" alt="" data-cn-src="' + ASSET + 'aura.webp" decoding="async">' +
+          '<img class="cn-refl" alt="" data-cn-src="' + ASSET + 'rider.webp" decoding="async">' +
+          '<img class="cn-rider" alt="" data-cn-src="' + ASSET + 'rider.webp" decoding="async">' +
           '<canvas class="cn-fuse" width="320" height="310"></canvas>' +
           '<i class="cn-hl a"></i><i class="cn-hl b"></i><i class="cn-hl c"></i><i class="cn-hl d"></i><i class="cn-hl e"></i>' +
         '</div>' +
@@ -104,18 +104,18 @@
       '<div class="cn-hm">' +
         '<div class="cn-hm-glow"></div><div class="cn-hm-rays"></div><div class="cn-hm-words"></div>' +
         '<div class="cn-hm-fig">' +
-          '<img class="cn-hm-a m" alt="" src="' + ASSET + 'helmet-face.webp" decoding="async">' +
-          '<img class="cn-hm-b m" alt="" src="' + ASSET + 'helmet-closed.webp" decoding="async">' +
-          '<img class="cn-hm-na m" alt="" src="' + ASSET + 'helmet-a-neon.webp" decoding="async">' +
-          '<img class="cn-hm-na2 m" alt="" src="' + ASSET + 'helmet-a-neon.webp" decoding="async">' +
+          '<img class="cn-hm-a m" alt="" data-cn-src="' + ASSET + 'helmet-face.webp" decoding="async">' +
+          '<img class="cn-hm-b m" alt="" data-cn-src="' + ASSET + 'helmet-closed.webp" decoding="async">' +
+          '<img class="cn-hm-na m" alt="" data-cn-src="' + ASSET + 'helmet-a-neon.webp" decoding="async">' +
+          '<img class="cn-hm-na2 m" alt="" data-cn-src="' + ASSET + 'helmet-a-neon.webp" decoding="async">' +
           '<div class="cn-hm-eyes"><i class="l"></i><i class="r"></i></div>' +
-          '<img class="cn-hm-nb m" alt="" src="' + ASSET + 'helmet-b-neon.webp" decoding="async">' +
-          '<img class="cn-hm-nb2" alt="" src="' + ASSET + 'helmet-b-neon.webp" decoding="async">' +
+          '<img class="cn-hm-nb m" alt="" data-cn-src="' + ASSET + 'helmet-b-neon.webp" decoding="async">' +
+          '<img class="cn-hm-nb2" alt="" data-cn-src="' + ASSET + 'helmet-b-neon.webp" decoding="async">' +
           '<canvas class="cn-hm-vis" width="768" height="594"></canvas><i class="cn-hm-wipe"></i>' +
           '<div class="cn-hm-trk"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><span class="t1"></span><span class="t2"></span></div>' +
         '</div>' +
         '<div class="cn-hm-bloom"></div><i class="cn-hm-ring"></i><canvas class="cn-hm-pt"></canvas>' +
-        '<div class="cn-hm-ln"><img class="cn-hm-l" alt="" src="' + ASSET + 'launch.webp" decoding="async"><div class="cn-hm-wheel"><i></i></div></div>' +
+        '<div class="cn-hm-ln"><img class="cn-hm-l" alt="" data-cn-src="' + ASSET + 'launch.webp" decoding="async"><div class="cn-hm-wheel"><i></i></div></div>' +
         '<div class="cn-hm-lock"><strong></strong><strong></strong></div>' +
       '</div>' +
       '<div class="cn-split">' +
@@ -138,6 +138,20 @@
   dim.className = "cn-dim";
   document.body.appendChild(dim);
   document.body.appendChild(stage);
+  /* Cinema images are held until the section is within ~1 viewport (wakeMedia), so they do not download with the page */
+  const stageImgs = Array.from(stage.querySelectorAll("img[data-cn-src]"));
+  function hydrateStageImgs() {
+    stageImgs.forEach(im => {
+      if (im.getAttribute("src")) return;
+      const src = im.getAttribute("data-cn-src");
+      if (src) { im.decoding = "async"; im.setAttribute("src", src); }
+    });
+  }
+  function wakeMedia() {
+    if (IM.started) return;
+    hydrateStageImgs();
+    loadAll();
+  }
 
   const q = s => stage.querySelector(s);
   const el = {
@@ -543,7 +557,7 @@
     pending = false;
     stage.classList.toggle("idle", act === 0);       // 1 while scrolling, fades to 0 once you stop (shake / flash / glitch settle)
 
-    if (!IM.started && r.top < vh * 3.5) loadAll();
+    if (!IM.started && r.top < vh * 2) wakeMedia();
     const enter = clamp((y + vh) / vh, 0, 1);
     const pr = clamp(y / T, 0, 1);                                  // raw position on the whole runway
     const p = pr < PE ? pr / PE * P_END_OLD : P_END_OLD;            // motorbike timeline (unchanged)
@@ -1053,7 +1067,7 @@
   const refreshTop = () => { topAbs = sec.getBoundingClientRect().top + scrollY; };
   const onScroll = () => {
     const y = scrollY;
-    if (!IM.started && y > topAbs - vh * 3.5) loadAll();
+    if (!IM.started && y > topAbs - vh * 2) wakeMedia();
     if (wasOn || raf || (y > topAbs - vh * 1.6 && y < topAbs + T + vh * 1.6)) wake();    /* otherwise: do nothing at all */
   };
   addEventListener("scroll", onScroll, { passive: true });

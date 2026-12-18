@@ -524,6 +524,9 @@ document.querySelectorAll(".slider").forEach(slider => {
   if (!track || !slides.length) return;
 
   let index = 0, hoverPaused = false, touchPaused = false, inView = true, timer = null;
+  // Blurred slide backdrops (CSS --media-bg) are only assigned while the slider is within ~1 viewport,
+  // so off-screen gallery images (pm1/pm8/project1/...) are not downloaded with the page.
+  let bgNear = !("IntersectionObserver" in window);
   // Reel sliders (real <video> clips) do NOT use the fixed timer: each clip plays for its own length, then the "Reel previews" block below moves on
   const delay = slider.classList.contains("video-slider") && slider.querySelector("video") ? 2147000000 : (+slider.dataset.delay || 4000);
   const canPlay = () => !reduceMotion && slides.length > 1 && inView && !hoverPaused && !touchPaused && !document.hidden;
@@ -533,7 +536,7 @@ document.querySelectorAll(".slider").forEach(slider => {
   slider.tabIndex = 0;
 
   const setBg = (slide, on) => {
-    if (!on) { slide.style.removeProperty("--media-bg"); return; }
+    if (!on || !bgNear) { slide.style.removeProperty("--media-bg"); return; }
     const media = slide.querySelector("img");
     const src = media ? (media.currentSrc || media.src || "") : "";
     if (src) slide.style.setProperty("--media-bg", `url("${src.replace(/"/g, "%22")}")`);
@@ -634,6 +637,13 @@ document.querySelectorAll(".slider").forEach(slider => {
   // Don't animate offscreen sliders or hidden tabs
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(es => { inView = es[0].isIntersecting; play(); }, { threshold: 0.2 }).observe(slider);
+    // Assign the blurred backdrops only when the slider is within ~1 viewport (rootMargin 100% = one viewport).
+    new IntersectionObserver(es => {
+      const on = es.some(e => e.isIntersecting);
+      if (on === bgNear) return;
+      bgNear = on;
+      render();
+    }, { rootMargin: "100% 0px" }).observe(slider);
   }
   document.addEventListener("visibilitychange", play);
 
