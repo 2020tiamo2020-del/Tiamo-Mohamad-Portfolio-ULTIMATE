@@ -53,22 +53,38 @@
   const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 
   /* ---------- preload the captures ---------- */
-  let assets = null, loading = false;
+  let assets = null, loading = false, afterLoad = null;
   const VER = "?v=9", loadImg = u => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = BASE + u + VER; });
+  const donePreload = ok => { const f = afterLoad; afterLoad = null; if (f) f(ok); };
   const preload = () => {
     if (loading || assets) return; loading = true;
     fetch(BASE + "flight/flight.json" + VER).then(r => r.json()).then(m => {
       const sp = []; m.frames.forEach((f, i) => (f.sprites || []).forEach(o => sp.push({ i, o })));
       return Promise.all([Promise.all(m.frames.map(f => loadImg(f.file))), Promise.all(sp.map(q => loadImg(q.o.file)))]).then(([imgs, simgs]) => { assets = { m, imgs, sprites: sp.map((q, k) => ({ i: q.i, o: q.o, im: simgs[k] })) }; });
     }).then(() => fetch(BASE + "flight/ar/flight.json" + VER).then(r => r.ok ? r.json() : null).then(a => a && Promise.all(a.frames.map(f => loadImg(f.file))).then(ims => {   // optional Arabic captures: the RTL layout mirrors the art, so those frames are captured separately
-      const ar = { byName: {}, imgs: {} }; a.frames.forEach((f, k) => { ar.byName[f.name] = f; ar.imgs[f.name] = ims[k]; }); assets.ar = ar; })).catch(() => {})).catch(() => { loading = false; });
+      const ar = { byName: {}, imgs: {} }; a.frames.forEach((f, k) => { ar.byName[f.name] = f; ar.imgs[f.name] = ims[k]; }); assets.ar = ar; })).catch(() => {})).then(() => donePreload(true)).catch(() => { loading = false; donePreload(false); });
   };
   const frameSet = () => {                                              // English captures, with the Arabic ones swapped in when the page is RTL
     const ar = document.documentElement.dir === "rtl" && assets.ar, fr = assets.m.frames;
     return { m: ar ? Object.assign({}, assets.m, { frames: fr.map(f => ar.byName[f.name] ? Object.assign({}, f, ar.byName[f.name]) : f) }) : assets.m, imgs: assets.imgs.map((im, i) => (ar && ar.imgs[fr[i].name]) || im) };
   };
-  addEventListener("load", () => setTimeout(preload, 3500));
+  /* Preload the captures only when the visitor is about to need them: hover / focus on the flight button,
+     first scroll past ~30% of the page, or 2.5 s after the first user interaction goes idle. */
   orb.addEventListener("pointerenter", preload, { passive: true });
+  orb.addEventListener("focus", preload);
+  const scrollPct = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (max > 0 && (scrollY || document.documentElement.scrollTop || 0) / max > .3) { removeEventListener("scroll", scrollPct); preload(); }
+  };
+  addEventListener("scroll", scrollPct, { passive: true });
+  if (document.readyState === "complete") scrollPct(); else addEventListener("load", scrollPct, { once: true });
+  const IDLE_EVS = ["pointerdown", "keydown", "touchstart", "wheel"];
+  let idleT = 0;
+  const idleReset = () => {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => { IDLE_EVS.forEach(t => removeEventListener(t, idleReset, true)); preload(); }, 2500);
+  };
+  IDLE_EVS.forEach(t => addEventListener(t, idleReset, { passive: true, capture: true }));
 
   /* ---------- helpers: canvas textures ---------- */
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
@@ -319,11 +335,22 @@
   };
   addEventListener("resize", onResize); addEventListener("orientationchange", () => setTimeout(onResize, 120));
   document.addEventListener("keydown", e => { if (busy && (e.key === "Escape" || e.key === " " || e.key === "Enter")) { e.preventDefault(); skip(); } }, true);
+  const smoothFallback = up => {
+    try { window.__scrollOrbitDir = up ? "up" : "down"; window.playScrollOrbitSound && window.playScrollOrbitSound(); } catch (_) {}
+    window.__tmJumpUntil = performance.now() + 2200;
+    try { window.scrollTo({ top: up ? 0 : document.documentElement.scrollHeight, behavior: "smooth" }); } catch (_) {}
+  };
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("#scrollOrbit"); if (!b) return;
     if (busy) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (reduce.matches) return;
-    if (start(b.classList.contains("is-up"))) { e.preventDefault(); e.stopImmediatePropagation(); }       // not ready / no WebGL2: the normal smooth scroll runs
+    const up = b.classList.contains("is-up");
+    if (start(up)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (!assets) {                                    // clicked before the captures arrived: load them now, then fly (or fall back)
+      e.preventDefault(); e.stopImmediatePropagation();
+      afterLoad = ok => { if (!ok || !start(up)) smoothFallback(up); };
+      preload();
+    }                                                 // captures ready but start failed (no WebGL2 / mismatch): the normal smooth scroll runs
   }, true);
   window.__pageFlight = { start, render, T, preload, _pause: () => cancelAnimationFrame(raf), _t: t => { if (S) render(t); }, get ready() { return !!assets; }, get ok() { return !!S; } };
 })();
