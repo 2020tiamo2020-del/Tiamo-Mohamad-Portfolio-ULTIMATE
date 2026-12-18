@@ -1,10 +1,12 @@
-/* 05 / YOUTUBE v6 — Gallery Helix (virtualised): 25 video posters on a 3D vertical helix built with
-   CSS 3D transforms and a single requestAnimationFrame loop (no WebGL, no library). Only 22 poster
-   elements exist in the DOM at any moment; as the coil rotates, cards leaving the back are recycled
-   in place (new src / href / title) while a small preload cache fetches the next thumbs. The index
-   filters by playlist (All + 4): the helix swings, non-matching cards fade/scale out and the matching
-   cards spread over the full coil. Keeps: language sync, YouTube nav/side-rail veil transition
-   (tick-click.wav for rail, playNavSound for nav), red YouTube mark in the top dock. */
+/* 05 / YOUTUBE v7 — Gallery Helix (fixed geometry, clipped stage): 25 posters on an endless vertical
+   helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
+   on the coil and projected by the stage perspective; every visible card is culled/faded so its
+   bounding box can never leave the stage box, and the playlist column / active panel have their own
+   reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon turns, cards
+   leaving the hidden end are recycled with the next video. Playlist filter (All + 4), active panel,
+   auto-rotation (~0.11 turns/s, slows on hover), drag + inertia, side arrows, wheel, keyboard,
+   position indicator, drag hint, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
+   nav/side-rail veil transition (tick-click.wav for rail, playNavSound for nav), red dock mark. */
 
 /* ---------- VIDEO DATA — add a new video by adding ONE line at the TOP (newest first) ----------
    id     = YouTube video id (the part after watch?v=)
@@ -47,19 +49,22 @@ const VIDEOS = [
   const stage = document.getElementById("ytHStage");
   const ring = document.getElementById("ytRing");
   if (!sec || !app || !stage || !ring || !VIDEOS.length) return;
+  const stageWrap = document.getElementById("ytStageWrap") || stage.parentElement;
 
   const root = document.documentElement;
   const rtl = () => root.lang === "ar" || root.dir === "rtl";
   const lang = () => (rtl() ? "ar" : "en");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mod = (v, n) => ((v % n) + n) % n;
-  const wrapPi = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
   const TAU = Math.PI * 2;
-  const TURNS = 1.75;                  /* the visible window spreads over 1.75 turns of the coil */
-  const POOL = 22;                     /* only 22 poster elements ever exist in the DOM */
+  const DPHI = 40 * Math.PI / 180;      /* 40° per card step along the ribbon */
+  const DPHI_SMALL = 54 * Math.PI / 180;/* 2–3 videos: wider step so they don't stack */
+  const POOL = 22;                       /* only 22 poster elements ever exist in the DOM */
+  const PERSP = 1600;                    /* must match perspective in youtube.css */
+  const AUTO_TURNS = 0.11;               /* auto-rotation: 0.11 turns/sec (≈0.69 rad/s) */
+  const HOVER_SLOW = 0.18;               /* hovering a card slows the drift right down */
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mqReduce.matches;
-  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
 
   const PL = {
     all: { en: "All videos", ar: "كل الفيديوهات", color: "#c9a8ff", rgb: "201,168,255", url: "https://www.youtube.com/@tiamostudio" },
@@ -89,6 +94,11 @@ const VIDEOS = [
   const actPlay = document.getElementById("ytActPlay");
   const actPlLink = document.getElementById("ytActPlLink");
   const pdescs = [...app.querySelectorAll(".yt-pdesc")];
+  const posCur = document.getElementById("ytPosCur");
+  const posTot = document.getElementById("ytPosTot");
+  const btnPrev = document.getElementById("ytPrev");
+  const btnNext = document.getElementById("ytNext");
+  const pad2 = n => (n < 10 ? "0" : "") + n;
 
   /* counts are derived from VIDEOS, so adding a line updates the index numbers automatically */
   const counts = { all: VIDEOS.length, p1: 0, p2: 0, p3: 0, p4: 0 };
@@ -98,47 +108,51 @@ const VIDEOS = [
     if (cc && counts[ch.dataset.f] != null) cc.textContent = String(counts[ch.dataset.f]);
   });
 
-  /* coil sizes: desktop radius 520, tablet 300, mobile 220 */
-  const coilParam = () => {
-    const w = innerWidth || 1280;
-    if (w < 700) return { r: 220, cw: 186, h: 280, p: 900 };
-    if (w < 1100) return { r: 300, cw: 212, h: 320, p: 1150 };
-    return { r: 520, cw: 270, h: 360, p: 1400 };
+  /* ---------- geometry: everything is measured from the real stage box ---------- */
+  let geom = { W: 0, H: 0, cw: 200, R: 226, hc: 112.5, pitch: 90 };
+  const measure = () => {
+    const W = stage.clientWidth || 0;
+    const H = stage.clientHeight || 0;
+    if (!W || !H) return false;
+    const cw = clamp(W * 0.36, 118, 200);
+    const R = Math.min(238, W * 0.32);
+    const hc = cw * 9 / 16;
+    const pitch = clamp((H * 0.5 - 18 - 0.45 * hc) / 2.25, hc * 0.75, hc * 1.25);
+    geom = { W: W, H: H, cw: cw, R: R, hc: hc, pitch: pitch };
+    ring.style.setProperty("--hcw", cw.toFixed(1) + "px");
+    return true;
   };
-  let coilT = coilParam();
-  const coil = { r: coilT.r, cw: coilT.cw, h: coilT.h, p: coilT.p };
-  let cssCw = 0, cssP = 0;
 
-  /* fixed pool of 22 poster elements (recycled as the helix turns) */
+  /* fixed pool of 22 poster elements (the visible ribbon recycles them through the list) */
   const pool = [];
   for (let j = 0; j < POOL; j++) {
     const el = document.createElement("a");
     el.className = "yt-hcard";
     el.target = "_blank";
     el.rel = "noopener noreferrer";
-    el.tabIndex = 0;
+    el.tabIndex = -1;
+    el.draggable = false;
     el.style.visibility = "hidden";
     el.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
     ring.appendChild(el);
     pool.push({
-      el, j,
+      el: el, j: j,
       img: el.querySelector("img"),
       durEl: el.querySelector(".yt-hdur"),
       capEl: el.querySelector(".yt-hcap"),
-      dataI: -1, vid: null, bc: null, ang: 0,
-      st: { a: 0, y: 0, v: 0, lift: 0, tlift: 0, act: 0, tact: 0 }
+      p: 0, vidI: -1, vid: null, hidden: true,
+      act: 0, tact: 0, lift: 0, tlift: 0
     });
   }
+  const slots = pool;
 
   let filter = "all";
-  let layout = { list: VIDEOS, n: VIDEOS.length, m: Math.min(POOL, VIDEOS.length), dphi: 0.5, phi: [], y: [], fs: 0 };
-  let rot = 0, rotVel = 0, rotTween = null;
-  let trans = null;                     /* filter transition: {t0, dur, oldA, oldY, oldVis} */
-  let activeCard = null, activeHoldUntil = 0, hoverItem = null;
-  let headI = 0, prevFront = -1;
-  let lastInteract = 0, supUntil = 0;
+  let layout = { list: VIDEOS, n: VIDEOS.length, m: Math.min(POOL, VIDEOS.length), dphi: DPHI };
+  let activeSlot = null, hoverSlot = null;
   let running = false, rafId = 0, lastT = 0, inView = true;
-  let dragging = false, dragId = null, sx = 0, sy = 0, startRot = 0, lastX = 0, lastMoveT = 0, moved = 0;
+  let vel = 0, tween = null, swap = null, swapFade = 1, pendingList = null;
+  let lastInteract = 0;
+  let dragging = false, dragId = null, sx = 0, sy = 0, lx = 0, dragMoved = false, dragLastT = 0, supUntil = 0;
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
@@ -184,34 +198,35 @@ const VIDEOS = [
     for (let k = 1; k <= (forward || 8); k++) preloadOne(list[mod(idx + k, n)]);
     for (let k = 1; k <= (back || 3); k++) preloadOne(list[mod(idx - k, n)]);
   };
-
   const listFor = f => (f === "all" ? VIDEOS : VIDEOS.filter(v => v.pl === f));
 
-  /* fill one pool element with a video (src / href / title / colour / duration) */
-  const applyCard = (it, di) => {
-    const list = layout.list, n = layout.n;
+  /* fill one slot with a video (src / href / title / colour / duration) */
+  const assignSlot = (s, di) => {
+    const n = layout.n;
     if (!n) return;
     di = mod(di, n);
-    const v = list[di];
+    const v = layout.list[di];
     if (!v) return;
-    it.dataI = di; it.vid = v;
+    const same = s.vidI === di && s.vid === v;
+    s.vidI = di; s.vid = v;
+    if (same) return;
     const href = "https://www.youtube.com/watch?v=" + v.id;
-    if (it.el.getAttribute("href") !== href) it.el.setAttribute("href", href);
-    if (it.img.getAttribute("src") !== v.thumb) it.img.setAttribute("src", v.thumb);
-    it.el.dataset.p = v.pl;
-    it.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
-    it.el.classList.add("yt-" + v.pl);
+    if (s.el.getAttribute("href") !== href) s.el.setAttribute("href", href);
+    if (s.img.getAttribute("src") !== v.thumb) {
+      s.img.setAttribute("src", v.thumb);
+      preloadOne(v);
+    }
+    s.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
+    s.el.classList.add("yt-" + v.pl);
     const l = lang();
     const tMain = l === "ar" ? v.ar : v.en;
-    const tSub = l === "ar" ? v.en : v.ar;
-    if (it.capEl) it.capEl.textContent = tMain;
-    if (it.durEl) it.durEl.textContent = v.dur || "";
-    it.el.setAttribute("aria-label", tMain + (v.dur ? " — " + v.dur : ""));
-    it.img.alt = tMain;
-    if (activeCard === it) updateActivePanel(v);
+    if (s.capEl) s.capEl.textContent = tMain;
+    if (s.durEl) s.durEl.textContent = v.dur || "";
+    s.el.setAttribute("aria-label", tMain + (v.dur ? " — " + v.dur : ""));
+    s.img.alt = tMain;
   };
 
-  const updateActivePanel = v => {
+  const updateActivePanel = (v, vidI) => {
     if (!v) return;
     const l = lang();
     if (actT1) actT1.textContent = l === "ar" ? v.ar : v.en;
@@ -225,117 +240,159 @@ const VIDEOS = [
     app.style.setProperty("--ac", PL[v.pl].color);
     app.style.setProperty("--ac-rgb", PL[v.pl].rgb);
     pdescs.forEach(p => { p.hidden = p.dataset.f !== v.pl; });
-    preloadAround(layout.list, mod(layout.list.indexOf(v), layout.n), 8, 3);
+    if (posCur) posCur.textContent = pad2(mod(vidI, layout.n) + 1);
+    if (posTot) posTot.textContent = pad2(layout.n);
+    preloadAround(layout.list, mod(vidI, layout.n), 8, 3);
   };
 
-  const setActiveCard = (it, force) => {
-    if (!it || (!force && it === activeCard)) return;
-    if (activeCard) activeCard.el.classList.remove("is-active");
-    activeCard = it;
-    activeCard.el.classList.add("is-active");
-    pool.forEach(o => { o.st.tact = o === it ? 1 : 0; });
-    if (it.vid) updateActivePanel(it.vid);
+  const setActive = (s) => {
+    if (!s || s === activeSlot) return;
+    if (activeSlot) activeSlot.el.classList.remove("is-active");
+    activeSlot = s;
+    s.el.classList.add("is-active");
+    for (let i = 0; i < slots.length; i++) slots[i].tact = slots[i] === s ? 1 : 0;
+    if (s.vid) updateActivePanel(s.vid, s.vidI);
   };
 
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const opacityDepth = c => {
+    const t = clamp((c - 0.02) / 0.40, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
 
-  /* build the layout for a list: m = how many pool cards are used, phi/y = coil geometry */
-  const buildLayout = list => {
+  const hideSlot = s => {
+    if (hoverSlot === s) { hoverSlot = null; s.tlift = 0; s.el.classList.remove("is-hover"); }
+    if (s.hidden) return;
+    s.hidden = true;
+    s.el.style.visibility = "hidden";
+    s.el.style.opacity = "0";
+    s.el.style.pointerEvents = "none";
+    s.el.tabIndex = -1;
+  };
+
+  /* wrap the ribbon when a card leaves the hidden end (±m/2); invisible swap */
+  const advance = (dp) => {
+    const m = layout.m;
+    if (!m || !dp || layout.arc) return;
+    const half = m / 2;
+    for (let j = 0; j < m; j++) {
+      const s = slots[j];
+      s.p += dp;
+      if (s.p >= half) {
+        s.p -= m;
+        assignSlot(s, s.vidI + m);
+      } else if (s.p < -half) {
+        s.p += m;
+        assignSlot(s, s.vidI - m);
+      }
+    }
+  };
+
+  /* paint the ribbon: screen-parallel billboards at 3D (x,y,z); culled/faded inside the stage box */
+  const renderScene = () => {
+    if (reduce) return;
+    const W = geom.W, H = geom.H, cw = geom.cw, hc = geom.hc, R = geom.R, pitch = geom.pitch;
+    if (!W || !H) return;
+    const m = layout.m, dphi = layout.dphi;
+    const halfM = m / 2;
+    const halfW = W / 2, halfH = H / 2;
+    let best = null, bestKey = 1e18;
+    for (let j = 0; j < POOL; j++) {
+      const s = slots[j];
+      if (j >= m) { hideSlot(s); continue; }
+      const p = s.p;
+      const ang = -p * dphi;
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      const x = R * sn, y = -p * pitch, z = R * c;
+      const f = PERSP / (PERSP - z);
+      const cx = x * f, cy = y * f;
+      const front = (c + 1) / 2;
+      const sBase = 0.62 + 0.30 * front;
+      const sc = sBase * (1 + 0.035 * s.act + 0.045 * s.lift);
+      const sMax = sBase * 1.08;
+      const hw = cw * sMax * 0.5 * f;
+      const hh = hc * sMax * 0.5 * f;
+      let op = opacityDepth(c);
+      if (!layout.arc) op *= clamp((halfM - Math.abs(p) - 0.04) / 0.38, 0, 1);
+      const fit = Math.min(halfW - 6 - Math.abs(cx) - hw, halfH - 6 - Math.abs(cy) - hh);
+      op *= clamp(fit / 36, 0, 1);
+      op *= swapFade;
+      if (op < 0.012) {
+        hideSlot(s);
+      } else {
+        s.hidden = false;
+        const el = s.el;
+        el.style.visibility = "visible";
+        el.style.opacity = op.toFixed(3);
+        el.style.pointerEvents = op > 0.07 ? "auto" : "none";
+        el.tabIndex = op > 0.12 ? 0 : -1;
+        el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px," + z.toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
+      }
+      const key = Math.abs(p) * 10 + (p > 0 ? 1 : 0);
+      if (key < bestKey) { bestKey = key; best = s; }
+    }
+    if (!layout.arc && best && best !== activeSlot) setActive(best);
+  };
+
+  /* reduced-motion static grid: list order, no transforms, no rotation */
+  const applyReduceList = () => {
+    if (activeSlot) activeSlot.el.classList.remove("is-active");
+    activeSlot = null;
+    for (let j = 0; j < POOL; j++) {
+      const s = slots[j];
+      s.p = 0; s.act = 0; s.tact = 0; s.lift = 0; s.tlift = 0;
+      s.el.classList.remove("is-hover");
+      s.el.style.cssText = "";
+      s.el.tabIndex = j < layout.m ? 0 : -1;
+      if (j < layout.m) {
+        s.hidden = false;
+        s.el.classList.remove("is-off");
+        assignSlot(s, j);
+      } else {
+        s.hidden = true;
+        s.el.classList.add("is-off");
+      }
+    }
+    if (layout.m) setActive(slots[0]);
+  };
+
+  const applyList = (list, opts) => {
+    opts = opts || {};
     const n = list.length;
     const m = Math.min(POOL, n);
-    const dphi = m ? (TURNS * TAU / m) : 0.5;
-    const phi = [], y = [];
-    for (let j = 0; j < m; j++) {
-      phi.push(j * dphi);
-      y.push(m > 1 ? (j / (m - 1) * 2 - 1) : 0);
-    }
-    const fs = Math.floor(m / 2);
-    return { list, n, m, dphi, phi, y, fs, ranks: [] };
-  };
-
-  /* assign videos to pool slots in the order the slots will pass the front (list[0] at front) */
-  const assignByArrival = (baseRot) => {
-    const m = layout.m, n = layout.n;
-    if (!m || !n) return;
-    const order = [];
-    for (let j = 0; j < m; j++) {
-      order.push({ j, t: mod(-(layout.phi[j] + baseRot), TAU) });
-    }
-    order.sort((a, b) => a.t - b.t);
-    const half = Math.floor(m / 2);
-    const ranks = new Array(m);
-    order.forEach((o, k) => {
-      ranks[o.j] = k;
-      const rel = k <= half ? k : k - m;
-      applyCard(pool[o.j], rel);
-    });
-    layout.ranks = ranks;
-  };
-
-  const applyList = (list, opts = {}) => {
-    pool.forEach(o => o.el.classList.remove("is-active"));
-    const oldA = [], oldY = [], oldVis = [];
-    pool.forEach(it => { oldA.push(it.st.a); oldY.push(it.st.y); oldVis.push(it.st.v); });
-    layout = buildLayout(list);
-    const base = layout.m ? -layout.phi[layout.fs] : 0;
-    const now = performance.now();
-
-    if (reduce) {
-      /* static grid mode: fill in reading order, no rotation */
-      for (let j = 0; j < POOL; j++) {
-        const it = pool[j];
-        if (j < layout.m) {
-          it.el.classList.remove("is-off");
-          it.el.style.visibility = "";
-          it.el.style.transform = "";
-          it.el.style.opacity = "";
-          it.el.style.zIndex = "";
-          applyCard(it, j);
-          it.st.a = 0; it.st.y = layout.y[j]; it.st.v = 1; it.st.lift = 0; it.st.act = 0;
+    const arc = n <= 2;                         /* a 2-video playlist: show both posters as a fixed fan */
+    layout = { list: list, n: n, m: m, dphi: arc ? DPHI_SMALL : DPHI, arc: arc };
+    tween = null; vel = 0;
+    if (!opts.keepFade) swapFade = 1;
+    if (reduce) { applyReduceList(); return; }
+    if (activeSlot) { activeSlot.el.classList.remove("is-active"); }
+    activeSlot = null;
+    const spacing = n === 2 ? 1.5 : (n === 3 ? 1.1 : 1.0);
+    for (let j = 0; j < POOL; j++) {
+      const s = slots[j];
+      s.el.classList.remove("is-active", "is-hover");
+      if (j < layout.m) {
+        if (arc) {
+          const center = n === 2 ? 0 : Math.floor(m / 2);
+          s.p = (j - (m - 1) / 2) * spacing;
+          assignSlot(s, mod(j - center, n));
         } else {
-          it.el.classList.add("is-off");
-          it.st.v = 0;
-          it.el.classList.remove("is-active", "is-hover");
+          s.p = j - Math.floor(m / 2);
+          assignSlot(s, mod(-Math.round(s.p), n));
         }
+        s.act = 0; s.tact = 0; s.lift = 0; s.tlift = 0;
+        s.hidden = false;
+        s.el.classList.remove("is-off");
+      } else {
+        s.el.classList.add("is-off");
+        hideSlot(s);
       }
-      activeCard = null;
-      setActiveCard(pool[0], true);
-      trans = null; rotTween = null; rotVel = 0;
-      return;
     }
-
-    assignByArrival(base);
-    let target;
-    if (opts.initial) {
-      rot = base;
-      target = base;
-      for (let j = 0; j < POOL; j++) {
-        const it = pool[j];
-        const on = j < layout.m;
-        it.st.a = on ? layout.phi[j] + rot : oldA[j];
-        it.st.y = on ? layout.y[j] : oldY[j];
-        it.st.v = on ? 1 : 0;
-        it.st.lift = 0; it.st.act = 0;
-        it.ang = it.st.a;
-        it.el.style.visibility = on ? "visible" : "hidden";
-      }
-      trans = null; rotTween = null; rotVel = 0;
-      headI = 0; prevFront = layout.fs;
-    } else {
-      target = rot + wrapPi(base - rot);
-      rotTween = { from: rot, to: target, t0: now, dur: 900 };
-      trans = { t0: now, dur: 900, oldA, oldY, oldVis };
-      rotVel = 0;
+    if (layout.m) {
+      const center = arc ? (n === 2 ? 0 : Math.floor(m / 2)) : Math.floor(m / 2);
+      setActive(slots[center]);
     }
-    activeCard = null;
-    const first = pool[layout.fs];
-    if (first) {
-      if (first.vid) updateActivePanel(first.vid);
-      activeCard = first;
-      first.el.classList.add("is-active");
-      pool.forEach(o => { o.st.tact = o === first ? 1 : 0; });
-    }
-    activeHoldUntil = now + 980;
+    renderScene();
   };
 
   const frame = now => {
@@ -344,125 +401,58 @@ const VIDEOS = [
     const dt = clamp((now - (lastT || now)) / 1000, 0.001, 0.05);
     lastT = now;
 
-    const kr = 1 - Math.exp(-dt * 7);
-    coil.r += (coilT.r - coil.r) * kr;
-    coil.cw += (coilT.cw - coil.cw) * kr;
-    coil.h += (coilT.h - coil.h) * kr;
-    coil.p += (coilT.p - coil.p) * kr;
-    if (Math.abs(coil.cw - cssCw) > 0.35) { cssCw = coil.cw; ring.style.setProperty("--hcw", coil.cw.toFixed(1) + "px"); }
-    if (Math.abs(coil.p - cssP) > 0.8) { cssP = coil.p; stage.style.perspective = coil.p.toFixed(0) + "px"; }
+    const kA = 1 - Math.exp(-dt * 9);
+    for (let i = 0; i < POOL; i++) {
+      const s = slots[i];
+      s.lift += (s.tlift - s.lift) * kA;
+      s.act += (s.tact - s.act) * kA;
+    }
 
-    if (rotTween) {
-      const k = clamp((now - rotTween.t0) / Math.max(1, rotTween.dur), 0, 1);
-      rot = rotTween.from + (rotTween.to - rotTween.from) * easeInOut(k);
-      if (k >= 1) { rot = rotTween.to; rotTween = null; }
+    if (swap) {
+      const k = clamp((now - swap.t0) / swap.dur, 0, 1);
+      if (swap.phase === "out") {
+        swapFade = 1 - k;
+        if (k >= 1) {
+          applyList(pendingList || listFor(filter), { keepFade: true });
+          swap = { phase: "in", t0: now, dur: 300 };
+          swapFade = 0;
+        }
+      } else {
+        swapFade = k;
+        if (k >= 1) { swap = null; swapFade = 1; lastInteract = now; }
+      }
+      renderScene();
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    let dp = 0;
+    if (tween) {
+      const k = clamp((now - tween.t0) / tween.dur, 0, 1);
+      const applied = easeInOut(k) * tween.delta;
+      dp = applied - tween.applied;
+      tween.applied = applied;
+      if (k >= 1) tween = null;
     } else if (!dragging) {
-      if (Math.abs(rotVel) > 0.00002) {
-        rot += rotVel * dt;
-        rotVel *= Math.exp(-dt * 2.6);
-      } else rotVel = 0;
-      if (inView && now - lastInteract > 1800) {
-        rot += (hoverItem ? 0.012 : 0.05) * dt;      /* gentle drift; hovering a card slows it right down */
+      if (Math.abs(vel) > 0.003) {
+        dp += vel * dt;
+        vel *= Math.exp(-dt * 3.0);
+      } else vel = 0;
+      if (inView && !layout.arc && now - lastInteract > 1500) {
+        const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
+        dp += tps * (hoverSlot ? HOVER_SLOW : 1) * dt;
       }
     }
-
-    const kL = 1 - Math.exp(-dt * 8);
-    const kAct = 1 - Math.exp(-dt * 7);
-    const R = coil.r.toFixed(1), coilH = coil.h * 0.40;
-    const m = layout.m, n = layout.n;
-
-    const paint = (it, ang, yn, vv) => {
-      const s = it.st;
-      const front = (Math.cos(ang) + 1) / 2;
-      const sc = (0.62 + 0.24 * front) * (1 + 0.12 * s.act) * (1 + 0.07 * s.lift) * (0.45 + 0.55 * vv);
-      const op = vv * (0.08 + 0.92 * Math.pow(front, 1.2));
-      s.a = ang; s.y = yn; s.v = vv; it.ang = ang;
-      it.el.style.transform = "translate3d(0," + (yn * coilH).toFixed(1) + "px,0) rotateY(" + ang.toFixed(4) + "rad) translateZ(" + R + "px) rotateY(" + (-ang).toFixed(4) + "rad) scale(" + sc.toFixed(3) + ")";
-      it.el.style.opacity = op.toFixed(3);
-    };
-
-    for (let j = 0; j < POOL; j++) {
-      const it = pool[j], s = it.st;
-      s.lift += (s.tlift - s.lift) * kL;
-      s.act += (s.tact - s.act) * kAct;
-    }
-
-    if (trans) {
-      const k = clamp((now - trans.t0) / Math.max(1, trans.dur), 0, 1);
-      const e = easeInOut(k);
-      for (let j = 0; j < POOL; j++) {
-        const it = pool[j];
-        if (j < m) {
-          const target = layout.phi[j] + rot;
-          const a = trans.oldA[j] + wrapPi(target - trans.oldA[j]) * e;
-          const y = trans.oldY[j] + (layout.y[j] - trans.oldY[j]) * e;
-          const v = trans.oldVis[j] + (1 - trans.oldVis[j]) * e;
-          it.el.style.visibility = "visible";
-          paint(it, a, y, v);
-        } else if (trans.oldVis[j] > 0.002) {
-          it.el.style.visibility = "visible";
-          paint(it, trans.oldA[j], trans.oldY[j], trans.oldVis[j] * (1 - e));
-        }
-      }
-      if (k >= 1) {
-        trans = null;
-        for (let j = 0; j < POOL; j++) {
-          const it = pool[j];
-          if (j < m) {
-            it.st.a = layout.phi[j] + rot; it.st.y = layout.y[j]; it.st.v = 1;
-            it.el.style.visibility = "visible";
-          } else if (it.el.style.visibility !== "hidden") {
-            it.el.style.visibility = "hidden";
-            it.el.style.opacity = "0";
-          }
-        }
-        headI = 0; prevFront = layout.fs;
-      }
-    } else {
-      let best = null, bd = 1e9;
-      for (let j = 0; j < POOL; j++) {
-        const it = pool[j];
-        if (j >= m) {
-          if (it.el.style.visibility !== "hidden") { it.el.style.visibility = "hidden"; it.el.style.opacity = "0"; }
-          it.ang = Math.PI;
-          continue;
-        }
-        if (it.el.style.visibility === "hidden") it.el.style.visibility = "visible";
-        const ang = layout.phi[j] + rot;
-        paint(it, ang, layout.y[j], 1);
-        const d = Math.abs(wrapPi(ang));
-        if (d < bd) { bd = d; best = it; }
-      }
-      /* virtual window: keep the pool mapped to M consecutive videos centred on the front;
-         the seam sits at the back of the coil, so DOM swaps happen out of sight */
-      if (best && m > 1) {
-        if (best.j !== prevFront) {
-          if (prevFront >= 0 && layout.ranks.length === m) {
-            let dd = mod(layout.ranks[best.j] - layout.ranks[prevFront], m);
-            if (dd > m / 2) dd -= m;
-            headI = mod(headI + dd, n);
-          }
-          prevFront = best.j;
-        }
-        if (layout.ranks.length === m) {
-          const rF = layout.ranks[prevFront];
-          for (let j = 0; j < m; j++) {
-            let off = mod(layout.ranks[j] - rF, m);
-            const rel = off <= m / 2 ? off : off - m;
-            const di = mod(headI + rel, n);
-            if (di !== pool[j].dataI) applyCard(pool[j], di);
-          }
-        }
-      }
-      if (best && now >= activeHoldUntil) {
-        const dAct = activeCard ? Math.abs(wrapPi(activeCard.ang)) : 99;
-        if (best !== activeCard && (bd < dAct - 0.07 || dAct > 2.6)) setActiveCard(best, false);
-      }
-    }
-
-    if (running) rafId = requestAnimationFrame(frame);
+    if (dp) advance(dp);
+    renderScene();
+    rafId = requestAnimationFrame(frame);
   };
-  const kick = () => { if (running && !rafId) { if (!lastT) lastT = performance.now(); rafId = requestAnimationFrame(frame); } };
+  const kick = () => {
+    if (running && !rafId && !reduce) {
+      if (!lastT) lastT = performance.now();
+      rafId = requestAnimationFrame(frame);
+    }
+  };
   const setRunning = () => {
     const want = inView && !reduce && !document.hidden;
     if (want === running) return;
@@ -471,118 +461,130 @@ const VIDEOS = [
     else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   };
 
-  /* pointer drag + inertia (touch keeps vertical page scroll thanks to touch-action: pan-y) */
-  const cancelTween = () => { rotTween = null; };
+  const stepVideo = dir => {
+    if (reduce || swap) return;
+    lastInteract = performance.now();
+    if (layout.arc) {
+      const n = layout.n;
+      if (!n || !activeSlot) return;
+      const want = mod(activeSlot.vidI + (dir > 0 ? 1 : -1), n);
+      for (let j = 0; j < layout.m; j++) {
+        if (slots[j].vidI === want) { setActive(slots[j]); break; }
+      }
+      return;
+    }
+    tween = null;
+    tween = { t0: performance.now(), dur: 420, delta: dir > 0 ? 1 : -1, applied: 0 };
+    vel = 0;
+    kick();
+  };
+
+  /* pointer drag anywhere over the stage + inertia (touch keeps vertical page scroll) */
+  const stepPx = () => clamp(geom.cw * 0.66, 78, 150);
   const dragStart = e => {
     if (reduce) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    cancelTween();
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    tween = null;
     dragging = true; dragId = e.pointerId;
-    startRot = rot; lastX = e.clientX; sx = e.clientX; sy = e.clientY;
-    lastMoveT = performance.now(); moved = 0; rotVel = 0;
-    stage.classList.add("is-drag");
-    lastInteract = performance.now();
-  };
-  const dragEnd = cancelled => {
-    if (!dragging) return;
-    dragging = false;
-    stage.classList.remove("is-drag");
-    if (moved) supUntil = performance.now() + 320;
-    if (cancelled || performance.now() - lastMoveT > 90) rotVel = 0;
-    dragId = null;
+    sx = lx = e.clientX; sy = e.clientY;
+    dragMoved = false; vel = 0; dragLastT = performance.now();
     lastInteract = performance.now();
   };
   const dragMove = e => {
     if (!dragging || e.pointerId !== dragId) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!moved) {
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.25) { dragEnd(true); return; }
-      moved = 1;
-      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    if (!dragMoved) {
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.2) { dragEnd(true); return; }
+      dragMoved = true;
+      stage.classList.add("is-drag");
+      stageWrap.classList.add("is-dragged");
+      try { stageWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      lastInteract = performance.now();
+      advance(-dx / stepPx());
+      lx = e.clientX; dragLastT = performance.now();
+    } else {
+      const now = performance.now();
+      const dtm = Math.max(1, now - dragLastT);
+      const dxs = e.clientX - lx;
+      const dpMove = -dxs / stepPx();
+      advance(dpMove);
+      vel = clamp(dpMove / (dtm / 1000), -6, 6);
+      lx = e.clientX; dragLastT = now; lastInteract = now;
     }
-    const now = performance.now();
-    const dtm = Math.max(1, now - lastMoveT);
-    const dxs = e.clientX - lastX;
-    rotVel = clamp((dxs * 0.0055) / dtm, -0.02, 0.02);
-    rot = startRot + dx * 0.0055;
-    lastX = e.clientX; lastMoveT = now; lastInteract = now;
     if (e.cancelable) e.preventDefault();
   };
-  stage.addEventListener("pointerdown", dragStart);
+  const dragEnd = cancelled => {
+    if (!dragging) return;
+    dragging = false;
+    dragId = null;
+    stage.classList.remove("is-drag");
+    if (dragMoved) supUntil = performance.now() + 340;
+    if (cancelled || performance.now() - dragLastT > 130) vel = 0;
+    if (layout.arc && dragMoved && Math.abs(lx - sx) > 34) stepVideo(lx < sx ? 1 : -1);
+    lastInteract = performance.now();
+  };
+  stageWrap.addEventListener("pointerdown", dragStart);
   addEventListener("pointermove", dragMove, { passive: false });
   addEventListener("pointerup", () => dragEnd(false));
   addEventListener("pointercancel", () => dragEnd(true));
   addEventListener("blur", () => dragEnd(true));
-  stage.addEventListener("click", e => {
-    if (performance.now() < supUntil) { e.preventDefault(); e.stopPropagation(); }
+  stageWrap.addEventListener("click", e => {
+    if (performance.now() < supUntil && e.target && e.target.closest && e.target.closest(".yt-hcard")) {
+      e.preventDefault(); e.stopPropagation();
+    }
   }, true);
-  stage.addEventListener("dragstart", e => e.preventDefault());
+  stageWrap.addEventListener("dragstart", e => e.preventDefault());
 
   /* horizontal wheel / trackpad nudge; vertical wheel is left to scroll the page */
-  stage.addEventListener("wheel", e => {
+  stageWrap.addEventListener("wheel", e => {
     if (reduce) return;
     const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
     if (!dx) return;
     e.preventDefault();
-    cancelTween();
+    tween = null;
     const k = e.deltaMode === 1 ? 32 : 1;
-    const d = clamp(dx * k, -140, 140);
-    rot += d * 0.004;
-    rotVel = clamp(d * 0.00006, -0.012, 0.012);
+    const d = clamp(dx * k, -160, 160);
+    advance(-d * 0.004);
+    vel = clamp(-d * 0.00005, -3, 3);
     lastInteract = performance.now();
+    kick();
   }, { passive: false });
 
-  /* keyboard prev/next: one video at a time through the list */
+  /* keyboard prev/next on the focused stage */
   stage.addEventListener("keydown", e => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    if (reduce || !layout.m || trans) return;
+    if (reduce || swap) return;
     e.preventDefault();
-    const dir = (e.key === "ArrowRight" ? 1 : -1) * (rtl() ? -1 : 1);
-    const m = layout.m, n = layout.n;
-    if (!n) return;
-    const cur = activeCard && activeCard.dataI >= 0 ? activeCard.dataI : 0;
-    const wantI = mod(cur + dir, n);
-    let target = null;
-    for (let j = 0; j < m; j++) {
-      if (pool[j].dataI === wantI) { target = pool[j]; break; }
-    }
-    if (!target) { for (let j = 0; j < m; j++) { const it = pool[j]; if (it.dataI === wantI) { target = it; break; } } }
-    if (!target) return;
-    cancelTween();
-    const delta = wrapPi(-(layout.phi[target.j] + rot));
-    const to = rot + (Math.abs(delta) < 1e-6 ? dir * layout.dphi : delta);
-    rotTween = { from: rot, to, t0: performance.now(), dur: 460 };
-    rotVel = 0;
-    activeHoldUntil = performance.now() + 480;
-    setActiveCard(target, true);
-    lastInteract = performance.now();
+    stepVideo(e.key === "ArrowRight" ? 1 : -1);
   });
 
-  /* hover lift + hover title; focus in reduced-motion grid updates the panel */
-  pool.forEach(it => {
-    if (fine) {
-      it.el.addEventListener("pointerenter", () => {
-        if (reduce || it.el.classList.contains("is-off")) return;
-        hoverItem = it;
-        it.el.classList.add("is-hover");
-        it.st.tlift = 1;
-      });
-      it.el.addEventListener("pointerleave", () => {
-        if (hoverItem === it) hoverItem = null;
-        it.el.classList.remove("is-hover");
-        it.st.tlift = 0;
-      });
-    }
-    it.el.addEventListener("focus", () => {
-      if (reduce && it.vid) { activeCard = null; setActiveCard(it, true); }
+  if (btnPrev) btnPrev.addEventListener("click", () => { stepVideo(-1); });
+  if (btnNext) btnNext.addEventListener("click", () => { stepVideo(1); });
+
+  /* hover lift + hover title; in reduced mode hover/focus updates the panel */
+  slots.forEach(s => {
+    s.el.addEventListener("pointerenter", () => {
+      if (reduce) { if (s.vid && !s.el.classList.contains("is-off")) setActive(s); return; }
+      if (s.hidden) return;
+      hoverSlot = s;
+      s.el.classList.add("is-hover");
+      s.tlift = 1;
     });
-    if (reduce) it.el.addEventListener("pointerenter", () => { if (it.vid && !it.el.classList.contains("is-off")) { activeCard = null; setActiveCard(it, true); } });
+    s.el.addEventListener("pointerleave", () => {
+      if (hoverSlot === s) hoverSlot = null;
+      s.el.classList.remove("is-hover");
+      s.tlift = 0;
+    });
+    s.el.addEventListener("focus", () => {
+      if (reduce && s.vid) setActive(s);
+    });
   });
 
-  /* filter chips */
-  const setFilter = (f, opts = {}) => {
-    if (!PL[f]) return;
+  /* filter chips: fade the coil, reset the ribbon with the new list, fade back in */
+  const setFilter = (f, opts) => {
+    if (!PL[f] || (f === filter)) return;
     filter = f;
     app.dataset.filter = f;
     const list = listFor(f);
@@ -593,12 +595,16 @@ const VIDEOS = [
     });
     if (ctName) ctName.textContent = PL[f][lang()];
     if (ctNum) ctNum.textContent = String(list.length);
-    applyList(list, { initial: false });
     preloadAround(list, 0, 10, 2);
-    if (opts.sound) whoosh();
+    if (opts && opts.sound) whoosh();
+    lastInteract = performance.now(); vel = 0; tween = null;
+    if (reduce) { applyList(list); return; }
+    if (swap) { swap = null; }
+    pendingList = list;
+    swap = { phase: "out", t0: performance.now(), dur: 150 };
+    swapFade = 1;
     lastInteract = performance.now();
-    if (!reduce) kick();
-    lastInteract = performance.now();
+    kick();
   };
   chips.forEach(ch => {
     ch.addEventListener("click", () => setFilter(ch.dataset.f, { sound: true }));
@@ -610,27 +616,35 @@ const VIDEOS = [
 
   /* labels + active panel follow the page language */
   const LAB = {
-    en: { index: "YouTube playlists", stage: "YouTube video helix — drag to rotate, arrow keys to move, Enter to open" },
-    ar: { index: "قوائم تشغيل يوتيوب", stage: "هيليكس فيديوهات يوتيوب — اسحب للدوران، الأسهم للتنقل، Enter للفتح" }
+    en: { index: "YouTube playlists", stage: "YouTube video ribbon — drag to rotate, arrow keys to move, Enter to open", prev: "Previous video", next: "Next video" },
+    ar: { index: "قوائم تشغيل يوتيوب", stage: "شريط فيديوهات يوتيوب — اسحب للدوران، الأسهم للتنقل، Enter للفتح", prev: "الفيديو السابق", next: "الفيديو التالي" }
   };
   const syncLang = () => {
     const l = lang();
     const idxEl = app.querySelector(".yt-index");
     if (idxEl) idxEl.setAttribute("aria-label", LAB[l].index);
     stage.setAttribute("aria-label", LAB[l].stage);
+    if (btnPrev) btnPrev.setAttribute("aria-label", LAB[l].prev);
+    if (btnNext) btnNext.setAttribute("aria-label", LAB[l].next);
     chips.forEach(ch => {
       const cn = ch.querySelector(".yt-cn");
       if (cn) { const v = cn.getAttribute(l === "ar" ? "data-ar" : "data-en"); if (v) cn.textContent = v; }
     });
-    if (ctName) ctName.textContent = PL[filter][l];
-    pool.forEach(it => {
-      if (!it.vid) return;
-      const tMain = l === "ar" ? it.vid.ar : it.vid.en;
-      if (it.capEl) it.capEl.textContent = tMain;
-      it.el.setAttribute("aria-label", tMain + (it.vid.dur ? " — " + it.vid.dur : ""));
-      it.img.alt = tMain;
+    app.querySelectorAll("[data-en][data-ar]").forEach(el => {
+      if (el.classList.contains("yt-cn")) return;
+      const v = el.getAttribute(l === "ar" ? "data-ar" : "data-en");
+      if (v != null) el.textContent = v;
     });
-    if (activeCard && activeCard.vid) updateActivePanel(activeCard.vid);
+    if (ctName) ctName.textContent = PL[filter][l];
+    for (let i = 0; i < POOL; i++) {
+      const s = slots[i];
+      if (!s.vid) continue;
+      const tMain = l === "ar" ? s.vid.ar : s.vid.en;
+      if (s.capEl) s.capEl.textContent = tMain;
+      s.el.setAttribute("aria-label", tMain + (s.vid.dur ? " — " + s.vid.dur : ""));
+      s.img.alt = tMain;
+    }
+    if (activeSlot && activeSlot.vid) updateActivePanel(activeSlot.vid, activeSlot.vidI);
   };
   syncLang();
   new MutationObserver(() => { syncLang(); }).observe(root, { attributes: true, attributeFilter: ["lang", "dir"] });
@@ -671,16 +685,17 @@ const VIDEOS = [
   const applyReduce = () => {
     reduce = mqReduce.matches;
     app.classList.toggle("yt-reduce", reduce);
+    swap = null; swapFade = 1;
     if (reduce) {
-      applyList(listFor(filter), { initial: true });
-      pool.forEach(it => {
-        it.el.style.transform = ""; it.el.style.opacity = ""; it.el.style.visibility = "";
-        it.el.style.zIndex = "";
-      });
+      applyList(listFor(filter));
       setRunning();
     } else {
-      pool.forEach(it => it.el.classList.remove("is-off"));
-      applyList(listFor(filter), { initial: true });
+      for (let i = 0; i < POOL; i++) {
+        slots[i].el.classList.remove("is-off");
+        slots[i].el.style.cssText = "";
+        slots[i].hidden = true;
+      }
+      applyList(listFor(filter));
       setRunning();
       kick();
     }
@@ -691,22 +706,27 @@ const VIDEOS = [
   let rz = 0;
   addEventListener("resize", () => {
     clearTimeout(rz);
-    rz = setTimeout(() => { coilT = coilParam(); }, 60);
+    rz = setTimeout(() => {
+      if (!measure()) return;
+      if (reduce) return;
+      renderScene();
+      kick();
+    }, 70);
   });
 
-  /* init: All videos (newest first), first video on the front slot */
+  /* init */
   app.classList.toggle("yt-reduce", reduce);
-  ring.style.setProperty("--hcw", coil.cw.toFixed(1) + "px");
-  stage.style.perspective = coil.p.toFixed(0) + "px";
-  cssCw = coil.cw; cssP = coil.p;
+  measure();
   if (ctName) ctName.textContent = PL.all[lang()];
   if (ctNum) ctNum.textContent = String(VIDEOS.length);
-  applyList(listFor("all"), { initial: true });
-  if (reduce) {
-    pool.forEach(it => { it.el.style.transform = ""; it.el.style.opacity = ""; it.el.style.visibility = ""; });
-  }
+  applyList(listFor("all"));
   syncLang();
   setRunning();
+  if (!reduce) {
+    /* stage size is already fixed by CSS, but re-measure once fonts/layout settle */
+    addEventListener("load", () => { if (measure()) { renderScene(); kick(); } }, { once: true });
+    setTimeout(() => { if (measure()) { renderScene(); kick(); } }, 350);
+  }
 
   /* 11 · nav / dock / side-rail click on YouTube: the same tinted blur wipe the other sections get,
      with the YouTube tint (red → violet) layered in the exact same veil recipe (see script.min.js). */
