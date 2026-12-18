@@ -41,6 +41,7 @@ console.info("[rail-glass v8] loaded");
     work: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 9"/>',
     cinema: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="m19 16 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/>',
     creation: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+    youtube: '<rect x="2.4" y="5.2" width="19.2" height="13.6" rx="4.2" fill="#ff0033" stroke="none"/><path d="M9.8 8.6v6.8l5.8-3.4z" fill="#fff" stroke="none"/>',
     beforeafter: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14"/>',
     process: '<circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><path d="M7.2 12h2.6M14.2 12h2.6"/>',
     findme: '<circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="m8.3 10.8 7.4-3.6M8.3 13.2l7.4 3.6"/>',
@@ -56,6 +57,7 @@ console.info("[rail-glass v8] loaded");
     work: V + L(3) + '<rect class="fl f1" x="94" y="22" width="56" height="82" rx="9"/></g>' + L(6) + '<rect class="fl f2" x="94" y="22" width="56" height="82" rx="9"/></g>' + L(11) + '<rect class="fl" x="94" y="20" width="56" height="82" rx="9"/><circle class="dot" cx="134" cy="38" r="5"/><path class="ln w" d="M102 92l14-18 10 11 8-8 8 15z"/></g>' + E,
     cinema: V + L(5) + '<rect class="ln" x="52" y="22" width="140" height="80" rx="12"/><path class="ln pul" d="M52 34h140M52 90h140"/></g>' + L(11) + '<polygon class="fl" points="112,46 112,78 142,62"/><path class="ln w" d="M180 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>' + E,
     creation: V + L(4) + '<path class="ln pul" d="M60 90L100 40L150 70L190 34M100 40L122 96M150 70L122 96"/></g>' + L(9) + '<circle class="dot" cx="60" cy="90" r="5"/><circle class="dot c" cx="100" cy="40" r="6"/><circle class="dot" cx="150" cy="70" r="5"/><circle class="dot c" cx="190" cy="34" r="5"/><circle class="fl" cx="122" cy="96" r="8"/></g>' + E,
+    youtube: V + L(5) + '<rect class="ln" x="46" y="22" width="152" height="80" rx="18"/></g>' + L(10) + '<polygon class="ytp" points="112,42 112,82 144,62"/></g>' + E,
     beforeafter: '<div class="ba"><div class="bl b1">' + V + sil + E + '</div><div class="bl b2">' + V + sil + E + '</div><u></u></div>',
     process: V + L(3) + '<path class="ln" d="M44 62H200"/><path class="ln pf" d="M44 62H200"/></g>' + L(8) + '<circle class="dot" cx="44" cy="62" r="7"/><circle class="dot n2" cx="96" cy="62" r="7"/><circle class="dot n3" cx="148" cy="62" r="7"/><circle class="dot n4" cx="200" cy="62" r="7"/></g>' + E,
     findme: V + L(4) + '<circle class="ln" cx="122" cy="62" r="40"/></g>' + L(9) + '<circle class="fl" cx="122" cy="62" r="12"/></g><g class="orb"><circle class="dot" cx="122" cy="22" r="6"/><circle class="dot c" cx="162" cy="62" r="6"/><circle class="dot" cx="122" cy="102" r="6"/><circle class="dot c" cx="82" cy="62" r="6"/></g>' + E,
@@ -69,6 +71,7 @@ console.info("[rail-glass v8] loaded");
     work: ["Selected projects, sorted by category.", "مشاريع مختارة مقسّمة حسب النوع."],
     cinema: ["Cinematic worlds beyond imagination.", "عوالم سينمائية ما وراء الخيال."],
     creation: ["AI visuals & experiments.", "صور وتجارب بالذكاء الاصطناعي."],
+    youtube: ["My channel — tutorials, AI films & tips.", "قناتي — شروحات وأفلام AI ونصائح."],
     beforeafter: ["Move your mouse: raw vs. finished.", "حرّك الماوس: قبل وبعد."],
     process: ["How an idea becomes a final piece.", "إزاي الفكرة بتتحول لشغل نهائي."],
     findme: ["All my channels in one place.", "كل صفحاتي في مكان واحد."],
@@ -99,11 +102,13 @@ console.info("[rail-glass v8] loaded");
     const top = el => el.getBoundingClientRect().top - ol.getBoundingClientRect().top;
     const wOf = a => rail.classList.contains("rg-open") ? 8 + 19 + 12 + $(".st-lbl", a).offsetWidth + 12 : 36;
     const put = (el, a, z) => { el.style.width = wOf(a) + "px"; el.style.transform = "translateY(" + (a.offsetTop + a.parentNode.offsetTop) + "px) translateZ(" + z + "px)"; el.style.height = a.offsetHeight + "px"; };
-    let cur = null;
+    let cur = null, ytBtn = null;
     const sync = () => {
       const on = items.find(o => o.a.classList.contains("on")); if (!on) return;
       if (on !== cur) { act.classList.remove("mv"); void act.offsetWidth; if (cur) act.classList.add("mv"); }
       cur = on; put(act, on.a, 5); const by = on.id === "cinema"; if (act.classList.contains("beyond") !== by) act.classList.toggle("beyond", by);
+      const ytv = on.id === "youtube"; if (act.classList.contains("yt") !== ytv) act.classList.toggle("yt", ytv);
+      if (ytBtn) { ytBtn.classList.toggle("on", ytv); if (ytv) ytBtn.setAttribute("aria-current", "true"); else ytBtn.removeAttribute("aria-current"); }
     };
     new MutationObserver(ms => { if (ms.some(m => m.target !== act && m.target !== pill)) sync(); }).observe(ol, { attributes: true, attributeFilter: ["class"], subtree: true });
     addEventListener("resize", sync); setTimeout(sync, 80); setTimeout(sync, 900);
@@ -111,15 +116,23 @@ console.info("[rail-glass v8] loaded");
     /* profile card + proxied actions */
     const foot = document.createElement("div"); foot.className = "rg-foot";
     foot.innerHTML = '<div class="rg-me"><span class="rg-av"><span class="rg-lg"><img class="e e4" alt="" src="tm-logo.png"><img class="e e3" alt="" src="tm-logo.png"><img class="e e2" alt="" src="tm-logo.png"><img class="e e1" alt="" src="tm-logo.png"><img class="fr" alt="TM" src="tm-logo.png"></span></span><span class="rg-who"><b>Tiamo Mohamad</b><small></small></span></div>' +
-      '<div class="rg-act-row"><button class="rg-b" type="button" data-k="lang"></button><button class="rg-b" type="button" data-k="j" aria-label="Journey 3D"><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></button>' +
+      '<div class="rg-act-row"><a class="rg-b yt" href="#youtube" data-k="yt" aria-label="YouTube" title="YouTube" data-tip="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.4" y="5.2" width="19.2" height="13.6" rx="4.2" fill="#ff0033" stroke="none"/><path d="M9.8 8.6v6.8l5.8-3.4z" fill="#fff" stroke="none"/></svg></a><button class="rg-b" type="button" data-k="j" aria-label="Journey 3D"><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></button>' +
       '<button class="rg-b wa" type="button" data-k="wa" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13.4 7.8L3 21l1.3-4.4A9 9 0 1 1 21 12Z"/><path d="M9 9.5c.4 2.4 2.6 4.6 5 5l1.2-1.2-2-1-.8.8c-.8-.4-1.6-1.2-2-2l.8-.8-1-2L9 9.5Z"/></svg></button></div>';
     rail.appendChild(foot);
-    const fl = () => { $(".rg-who small", foot).textContent = ar() ? "فنان AI · متاح لمشاريع" : "AI Art Director · Available"; $("[data-k=lang]", foot).textContent = ar() ? "EN" : "AR"; if (hov) fill(hov, true); sync(); };
+    ytBtn = $(".rg-b.yt", foot);
+    ytBtn.addEventListener("click", e => {
+      const railYt = items.find(o => o.id === "youtube"); if (!railYt) return;
+      e.preventDefault(); railYt.a.click();
+    });
+    const fl = () => {
+      $(".rg-who small", foot).textContent = ar() ? "فنان AI · متاح لمشاريع" : "AI Art Director · Available";
+      if (ytBtn) { const yl = ar() ? "يوتيوب" : "YouTube"; ytBtn.setAttribute("aria-label", yl); ytBtn.setAttribute("title", yl); ytBtn.setAttribute("data-tip", yl); }
+      if (hov) fill(hov, true); sync();
+    };
     foot.addEventListener("click", e => {
       const b = e.target.closest("[data-k]"); if (!b) return;
-      if (b.dataset.k === "lang") $("#langBtn") && $("#langBtn").click();
-      else if (b.dataset.k === "j") $("#jBtn") && $("#jBtn").click();
-      else { const w = $(".mini-wa"); w && window.open(w.href, "_blank", "noopener"); }
+      if (b.dataset.k === "j") $("#jBtn") && $("#jBtn").click();
+      else if (b.dataset.k === "wa") { const w = $(".mini-wa"); w && window.open(w.href, "_blank", "noopener"); }
     });
 
     /* interactive section card */
