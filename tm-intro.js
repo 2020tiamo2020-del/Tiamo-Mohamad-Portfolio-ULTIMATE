@@ -995,7 +995,8 @@
     imgs[k] = im;
     const ok = () => { state[k] = 1; };
     const bad = () => {
-      if (tries < 4) setTimeout(() => grab(k, tries + 1), 350 * (tries + 1));
+      const opt = (k === "cls" || k === "lz");            /* optional maps: flatCls() / flatLz() stand in for them */
+      if (tries < (opt ? 2 : 4)) setTimeout(() => grab(k, tries + 1), 250 * (tries + 1));
       else state[k] = -1;
     };
     im.onload = ok; im.onerror = bad;
