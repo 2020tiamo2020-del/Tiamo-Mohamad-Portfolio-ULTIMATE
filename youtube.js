@@ -380,7 +380,8 @@
     if (reduce) return;                                     /* reduced motion: the site's normal smooth jump, no veil */
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (a.closest("#nav")) { try { window.playNavSound && window.playNavSound(); } catch (_) {} }   /* rail keeps its own tick; top nav keeps nav.mp3 */
+    if (a.closest("#nav")) { try { window.playNavSound && window.playNavSound(); } catch (_) {} }
+    else { try { const snd = new Audio("audio/tick-click.wav"); snd.volume = 0.9; snd.play().catch(() => {}); } catch (_) {} }   /* rail: same click sound as every other rail item */
     const nav = document.getElementById("nav"), mb = document.getElementById("menuBtn");
     if (nav && nav.classList.contains("open")) { nav.classList.remove("open"); mb && mb.setAttribute("aria-expanded", "false"); }
     history.pushState(null, "", "#youtube");
