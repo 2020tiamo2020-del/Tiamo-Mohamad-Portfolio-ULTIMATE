@@ -380,7 +380,7 @@
     if (reduce) return;                                     /* reduced motion: the site's normal smooth jump, no veil */
     e.preventDefault();
     e.stopImmediatePropagation();
-    try { window.playNavSound && window.playNavSound(); } catch (_) {}
+    if (a.closest("#nav")) { try { window.playNavSound && window.playNavSound(); } catch (_) {} }   /* rail keeps its own tick; top nav keeps nav.mp3 */
     const nav = document.getElementById("nav"), mb = document.getElementById("menuBtn");
     if (nav && nav.classList.contains("open")) { nav.classList.remove("open"); mb && mb.setAttribute("aria-expanded", "false"); }
     history.pushState(null, "", "#youtube");
