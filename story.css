@@ -135,10 +135,9 @@ body.st-hide::after{content:"";position:fixed;inset-inline-start:7px;top:50%;wid
 @media (max-width:1279px){body.st-hide::after{display:none}}
 body.st-hide:has(.st-rail:hover)::after{opacity:0}
 
-/* YouTube rail item accent (does not touch other items) */
+/* YouTube rail item accent — same treatment as Beyond (readable red, no neon bloom) */
 @media (min-width:1280px){
-.st-rail.rg li a[href="#youtube"]{color:#ff3b4f!important}
-.st-rail.rg li a[href="#youtube"]:hover,.st-rail.rg li a[href="#youtube"].on{color:#ff6b78!important}
-.st-rail.rg li a[href="#youtube"] .rg-ic{color:#ff3b4f}
-.st-rail.rg .rg-scene .yout{fill:#ff2a46}
+.st-rail.rg li a[href="#youtube"]{color:#ff5a63!important;text-shadow:none!important}
+.st-rail.rg li a[href="#youtube"]:hover,.st-rail.rg li a[href="#youtube"].on{color:#ff7a82!important}
+.st-rail.rg li a[href="#youtube"] .rg-ic{filter:none}
 }
