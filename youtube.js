@@ -1,17 +1,20 @@
-/* 05 / YOUTUBE v12 — Gallery Helix (helix8: pointer drag stays removed; the mouse wheel over the stage
-   now turns the ribbon — vertical wheel = prev/next, horizontal trackpad + shift+wheel nudge, page
-   scroll is held over the stage and works normally outside it; side arrows, keyboard arrows, hover
-   and a plain click to watch; the site's normal cursor; posters load only after the intro gate and
-   near the viewport) (fixed geometry, clipped stage; calm
-   dwell rotation; melting bg edges): 25 posters on an endless vertical
-   helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at 3D (x,y,z)
-   on the coil and projected by the stage perspective; every visible card is culled/faded so its
-   bounding box can never leave the stage box, and the playlist column / active panel have their own
-   reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon turns, cards
-   leaving the hidden end are recycled with the next video. Playlist filter (All + 4), active panel,
-   auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, slows on hover, 4 s hold after a filter switch), side arrows, mouse wheel / trackpad nudge, keyboard arrows,
-   position indicator, navigation hint chip, light theme, RTL, reduced-motion grid. Keeps: language sync, YouTube
-   nav/side-rail veil transition (tick-click.wav for rail, playNavSound for nav), red dock mark. */
+/* 05 / YOUTUBE v13 — Gallery Helix (helix9: pointer drag stays removed; the mouse wheel over the stage
+   turns the ribbon through a smoothed target — vertical wheel = prev/next, horizontal trackpad +
+   shift+wheel nudge, page scroll is held over the stage and works normally outside it; hovering any
+   card pauses the auto-rotation completely so the visitor can read the title/panel, and a gentle
+   ramp resumes it on pointerleave; side arrows, keyboard arrows, hover lift and a plain click to
+   watch; the site's normal cursor; posters load only after the intro gate and near the viewport)
+   (fixed geometry, clipped stage; calm dwell rotation; melting bg edges): 25 posters on an endless
+   vertical helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at
+   3D (x,y,z) on the coil and projected by the stage perspective; every visible card is culled/faded
+   so its bounding box can never leave the stage box, and the playlist column / active panel have
+   their own reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon
+   turns, cards leaving the hidden end are recycled with the next video. Playlist filter (All + 4),
+   active panel, auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, pauses completely
+   while a card is hovered, 4 s hold after a filter switch), side arrows, mouse wheel / trackpad
+   eased nudge, keyboard arrows, position indicator, navigation hint chip, light theme, RTL,
+   reduced-motion grid. Keeps: language sync, YouTube nav/side-rail veil transition (tick-click.wav
+   for rail, playNavSound for nav), red dock mark. */
 
 /* ---------- VIDEO DATA — add a new video by adding ONE line at the TOP (newest first) ----------
    id     = YouTube video id (the part after watch?v=)
@@ -92,9 +95,13 @@ const setBidiText = (el, text, arClass) => {
   const POOL = 22;                       /* only 22 poster elements ever exist in the DOM */
   const PERSP = 1600;                    /* must match perspective in youtube.css */
   const AUTO_TURNS = 0.037;              /* auto-rotation: 0.037 turns/sec (≈0.232 rad/s) → 1 card every ~3.1 s */
-  const HOVER_SLOW = 0.18;               /* hovering a card slows the drift right down (near-stop, ~17 s/card) */
   const DWELL_EASE = 0.25;               /* gentle dwell: 0.75× speed at a centred card, 1.25× between cards (mean period ≈ 3.1 s) */
   const SETTLE_HOLD = 4000;              /* ms the ribbon holds the first card after a playlist switch */
+  const WHEEL_STEP = 0.0015;             /* card steps per wheel px: a ~100–120 px notch ≈ 0.15–0.18 card (was 0.48 instantly) */
+  const WHEEL_EVENT_MAX = 0.32;          /* hard cap on the card steps one wheel event can add */
+  const WHEEL_TARGET_MAX = 1.5;          /* cap on the queued wheel target (≈10 notches) so bursts stay calm */
+  const WHEEL_EASE = 8;                  /* 1/s: the ribbon eases toward the wheel target, 1 − e^(−dt·8) per frame */
+  const AUTO_RESUME = 4;                 /* 1/s: gentle ramp back to full drift when the pointer leaves a card */
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mqReduce.matches;
 
@@ -186,6 +193,7 @@ const setBidiText = (el, text, arClass) => {
   let running = false, rafId = 0, lastT = 0, inView = true;
   let tween = null, swap = null, swapFade = 1, pendingList = null;
   let lastInteract = 0, holdUntil = 0;
+  let wheelTarget = 0, autoRamp = 1;
 
   /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
   let actx = null, noiseBuf = null;
@@ -399,6 +407,8 @@ const setBidiText = (el, text, arClass) => {
     const arc = n <= 2;                         /* a 2-video playlist: show both posters as a fixed fan */
     layout = { list: list, n: n, m: m, dphi: arc ? DPHI_SMALL : DPHI, arc: arc };
     tween = null;
+    wheelTarget = 0;
+    hoverSlot = null;
     if (!opts.keepFade) swapFade = 1;
     if (reduce) { applyReduceList(); return; }
     if (activeSlot) { activeSlot.el.classList.remove("is-active"); }
@@ -469,10 +479,29 @@ const setBidiText = (el, text, arClass) => {
       dp = applied - tween.applied;
       tween.applied = applied;
       if (k >= 1) tween = null;
-    } else if (inView && !layout.arc && now > holdUntil && now - lastInteract > 1500) {
-      const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
-      const dwell = 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
-      dp += tps * dwell * (hoverSlot ? HOVER_SLOW : 1) * dt;
+    } else {
+      /* mouse-wheel target: the wheel only queues travel, the frame eases toward it (never overshoots) */
+      if (wheelTarget) {
+        if (Math.abs(wheelTarget) <= 0.0005) {
+          wheelTarget = 0;
+        } else {
+          const step = wheelTarget * (1 - Math.exp(-dt * WHEEL_EASE));
+          wheelTarget -= step;
+          if (Math.abs(wheelTarget) < 0.0005) wheelTarget = 0;
+          dp += step;
+        }
+      }
+      /* hover pause: any card under the pointer stops the drift completely; leave ramps it back gently */
+      if (hoverSlot) autoRamp = 0;
+      else if (autoRamp < 1) {
+        autoRamp += (1 - autoRamp) * (1 - Math.exp(-dt * AUTO_RESUME));
+        if (autoRamp > 0.999) autoRamp = 1;
+      }
+      if (inView && !layout.arc && !wheelTarget && now > holdUntil && now - lastInteract > 1500) {
+        const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
+        const dwell = 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
+        dp += tps * dwell * autoRamp * dt;
+      }
     }
     if (dp) advance(dp);
     renderScene();
@@ -506,31 +535,33 @@ const setBidiText = (el, text, arClass) => {
       return;
     }
     tween = null;
+    wheelTarget = 0;
     tween = { t0: performance.now(), dur: 420, delta: dir > 0 ? 1 : -1, applied: 0 };
     kick();
   };
 
   /* mouse wheel / trackpad over the stage turns the ribbon: vertical wheel = prev/next (down = next,
-     up = prev), horizontal trackpad = nudge, shift+wheel = nudge; the page scroll is held while the
-     pointer is over the stage (capture listener on the wrap, so cards/arrows/overlays are included)
-     and a wheel outside the stage scrolls the page normally. Reduced-motion grid keeps page scroll. */
+     up = prev), horizontal trackpad = nudge, shift+wheel = nudge. Each event only adds a small step
+     (~0.15–0.18 card per notch, capped per event and capped in total) to a wheel target; the frame
+     loop eases the ribbon toward that target so it glides instead of jumping — no drag, no inertia.
+     The page scroll is held while the pointer is over the stage (capture listener on the wrap, so
+     cards/arrows/overlays are included) and a wheel outside the stage scrolls the page normally.
+     Reduced-motion grid keeps page scroll. */
   stageWrap.addEventListener("wheel", e => {
     if (e.stopPropagation) e.stopPropagation();    /* a wheel on the stage never reaches page-level flight/scroll hooks */
     if (reduce) return;
-    const k = e.deltaMode === 1 ? 32 : 1;          /* Firefox lines mode → px-like steps */
+    const k = e.deltaMode === 1 ? 32 : (e.deltaMode === 2 ? 120 : 1); /* Firefox lines / page mode → px-like steps */
     const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
     const dx = horiz ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
     const dy = dx ? 0 : e.deltaY;
     if (!dx && !dy) return;
     e.preventDefault();
-    tween = null;
-    if (dx) {
-      const d = clamp(dx * k, -160, 160);
-      advance(-d * 0.004);
-    } else {
-      const d = clamp(dy * k, -160, 160);
-      advance(d * 0.004);                          /* wheel down (deltaY > 0) = next video */
-    }
+    if (swap) return;                              /* ignore wheel while a playlist swap fades */
+    if (tween) { wheelTarget += tween.delta - tween.applied; tween = null; } /* keep the rest of an arrow tween moving */
+    const raw = dx ? -(dx * k) : (dy * k);         /* wheel down (deltaY > 0) = next video */
+    const step = clamp(raw * WHEEL_STEP, -WHEEL_EVENT_MAX, WHEEL_EVENT_MAX);
+    if (!step) return;
+    wheelTarget = clamp(wheelTarget + step, -WHEEL_TARGET_MAX, WHEEL_TARGET_MAX);
     lastInteract = performance.now(); holdUntil = 0;
     kick();
   }, { passive: false, capture: true });
@@ -580,7 +611,7 @@ const setBidiText = (el, text, arClass) => {
     if (ctNum) ctNum.textContent = String(list.length);
     preloadAround(list, 0, 10, 2);
     if (opts && opts.sound) whoosh();
-    lastInteract = performance.now(); tween = null; holdUntil = 0;
+    lastInteract = performance.now(); tween = null; wheelTarget = 0; holdUntil = 0;
     if (reduce) { applyList(list); return; }
     if (swap) { swap = null; }
     pendingList = list;
@@ -695,7 +726,7 @@ const setBidiText = (el, text, arClass) => {
   const applyReduce = () => {
     reduce = mqReduce.matches;
     app.classList.toggle("yt-reduce", reduce);
-    swap = null; swapFade = 1;
+    swap = null; swapFade = 1; tween = null; wheelTarget = 0; hoverSlot = null; autoRamp = 1;
     if (reduce) {
       applyList(listFor(filter));
       setRunning();
