@@ -1,21 +1,11 @@
-/* 05 / YOUTUBE v13 — Gallery Helix (helix9: pointer drag stays removed; the mouse wheel over the stage
-   turns the ribbon through a smoothed target — vertical wheel = prev/next, horizontal trackpad +
-   shift+wheel nudge, page scroll is held over the stage and works normally outside it; hovering any
-   card pauses the auto-rotation completely so the visitor can read the title/panel, and a gentle
-   ramp resumes it on pointerleave; side arrows, keyboard arrows, hover lift and a plain click to
-   watch; the site's normal cursor; posters load only after the intro gate and near the viewport)
-   (fixed geometry, clipped stage; calm dwell rotation; melting bg edges): 25 posters on an endless
-   vertical helix inside its own clipped + masked 3D stage box. Screen-parallel cards are placed at
-   3D (x,y,z) on the coil and projected by the stage perspective; every visible card is culled/faded
-   so its bounding box can never leave the stage box, and the playlist column / active panel have
-   their own reserved grid columns. Only 22 poster elements ever exist in the DOM; as the ribbon
-   turns, cards leaving the hidden end are recycled with the next video. Playlist filter (All + 4),
-   active panel, auto-rotation (calm: one card every ~3.1 s, gentle dwell easing, pauses completely
-   while a card is hovered, 4 s hold after a filter switch), side arrows, mouse wheel / trackpad
-   eased nudge, keyboard arrows, position indicator, navigation hint chip, light theme, RTL,
-   reduced-motion grid. Keeps: language sync, YouTube nav/side-rail veil transition (tick-click.wav
-   for rail, playNavSound for nav), red dock mark. */
-
+/* 05 / YOUTUBE v14 — Clean Gallery
+   Layout: playlist filter row → featured player + info panel → responsive grid of video cards.
+   • Click a card (or its Enter key) to feature it; click the big play button to watch inside the page
+     (youtube-nocookie iframe, created only on click, so nothing third-party loads before that).
+   • "Show all N videos" expands the grid; changing the playlist resets it.
+   • Thumbnails / backdrop load only after the intro gate is passed and the section is near the viewport.
+   • Keeps: language sync (EN/AR, RTL), bidi-safe titles, YouTube nav/side-rail veil transition,
+     red dock mark, backdrop parallax, reduced-motion support. */
 /* ---------- VIDEO DATA — add a new video by adding ONE line at the TOP (newest first) ----------
    id     = YouTube video id (the part after watch?v=)
    pl     = playlist key: "p1" Creative Tutorials · "p2" AI Cinematic Films · "p3" Windows Tips & Fixes · "p4" Curious World
@@ -79,42 +69,66 @@ const setBidiText = (el, text, arClass) => {
   "use strict";
   const sec = document.getElementById("youtube");
   const app = document.getElementById("ytApp");
-  const stage = document.getElementById("ytHStage");
-  const ring = document.getElementById("ytRing");
-  if (!sec || !app || !stage || !ring || !VIDEOS.length) return;
-  const stageWrap = document.getElementById("ytStageWrap") || stage.parentElement;
+  const grid = document.getElementById("ytGrid");
+  const feature = document.getElementById("ytFeature");
+  const player = document.getElementById("ytPlayer");
+  if (!sec || !app || !grid || !feature || !player || !VIDEOS.length) return;
 
   const root = document.documentElement;
   const rtl = () => root.lang === "ar" || root.dir === "rtl";
   const lang = () => (rtl() ? "ar" : "en");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const mod = (v, n) => ((v % n) + n) % n;
-  const TAU = Math.PI * 2;
-  const DPHI = 40 * Math.PI / 180;      /* 40° per card step along the ribbon */
-  const DPHI_SMALL = 54 * Math.PI / 180;/* 2–3 videos: wider step so they don't stack */
-  const POOL = 22;                       /* only 22 poster elements ever exist in the DOM */
-  const PERSP = 1600;                    /* must match perspective in youtube.css */
-  const AUTO_TURNS = 0.037;              /* auto-rotation: 0.037 turns/sec (≈0.232 rad/s) → 1 card every ~3.1 s */
-  const DWELL_EASE = 0.25;               /* gentle dwell: 0.75× speed at a centred card, 1.25× between cards (mean period ≈ 3.1 s) */
-  const SETTLE_HOLD = 4000;              /* ms the ribbon holds the first card after a playlist switch */
-  const WHEEL_STEP = 0.0015;             /* card steps per wheel px: a ~100–120 px notch ≈ 0.15–0.18 card (was 0.48 instantly) */
-  const WHEEL_EVENT_MAX = 0.32;          /* hard cap on the card steps one wheel event can add */
-  const WHEEL_TARGET_MAX = 1.5;          /* cap on the queued wheel target (≈10 notches) so bursts stay calm */
-  const WHEEL_EASE = 8;                  /* 1/s: the ribbon eases toward the wheel target, 1 − e^(−dt·8) per frame */
-  const AUTO_RESUME = 4;                 /* 1/s: gentle ramp back to full drift when the pointer leaves a card */
   const mqReduce = matchMedia("(prefers-reduced-motion: reduce)");
   let reduce = mqReduce.matches;
 
+  const CHANNEL = "https://www.youtube.com/@tiamostudio";
+  /* playlist data: a real playlist id is 34 chars (PL + 32). A shorter id would open a dead page, so the
+     "Full playlist" button falls back to the channel's playlists tab until the id is fixed here. */
   const PL = {
-    all: { en: "All videos", ar: "كل الفيديوهات", color: "#c9a8ff", rgb: "201,168,255", url: "https://www.youtube.com/@tiamostudio" },
-    p1: { en: "Creative Tutorials", ar: "دروس إبداعية", color: "#ff2b3d", rgb: "255,43,61", url: "https://www.youtube.com/playlist?list=PLerUL8gcV9pU" },
-    p2: { en: "AI Cinematic Films", ar: "أفلام سينمائية", color: "#8b35ff", rgb: "139,53,255", url: "https://www.youtube.com/playlist?list=PLD6K7NvxSqNw" },
-    p3: { en: "Windows Tips & Fixes", ar: "نصائح ويندوز", color: "#16d8ff", rgb: "22,216,255", url: "https://www.youtube.com/playlist?list=PLfblXK3o-bwA" },
-    p4: { en: "Curious World", ar: "عالم الفضول", color: "#7CFF5B", rgb: "124,255,91", url: "https://www.youtube.com/playlist?list=PLCk3DczNmgWo" }
+    all: { en: "All videos", ar: "كل الفيديوهات", color: "#c9a8ff", rgb: "201,168,255", url: CHANNEL + "/videos" },
+    p1: { en: "Creative Tutorials", ar: "دروس إبداعية", color: "#ff2b3d", rgb: "255,43,61", url: "https://www.youtube.com/playlist?list=PLerUL8gcV9pU",
+      desc: { en: "Practical tutorials on design, color, typography and the creative process.", ar: "شروحات عملية في التصميم والألوان والخطوط وطريقة الإبداع." } },
+    p2: { en: "AI Cinematic Films", ar: "أفلام سينمائية", color: "#8b35ff", rgb: "139,53,255", url: "https://www.youtube.com/playlist?list=PLD6K7NvxSqNw",
+      desc: { en: "Cinematic AI short films and visual stories with atmosphere.", ar: "أفلام قصيرة وحكايات بصرية بالذكاء الاصطناعي بإحساس سينمائي." } },
+    p3: { en: "Windows Tips & Fixes", ar: "نصائح ويندوز", color: "#16d8ff", rgb: "22,216,255", url: "https://www.youtube.com/playlist?list=PLfblXK3o-bwA",
+      desc: { en: "Windows fixes, PC optimization and gaming tips — one step at a time.", ar: "حلول لمشاكل ويندوز وتحسين أداء الجهاز ونصائح للألعاب خطوة بخطوة." } },
+    p4: { en: "Curious World", ar: "عالم الفضول", color: "#7CFF5B", rgb: "124,255,91", url: "https://www.youtube.com/playlist?list=PLCk3DczNmgWo",
+      desc: { en: "Fascinating facts and quirky stories from around the world.", ar: "حقائق مدهشة وحكايات غريبة من جميع أنحاء العالم." } }
+  };
+  const plUrl = k => {
+    const m = /[?&]list=([^&]+)/.exec(PL[k].url || "");
+    return m && m[1].length >= 18 ? PL[k].url : CHANNEL + "/playlists";
+  };
+
+  const LAB = {
+    en: { play: "Play video", watch: "Watch", more: n => "Show all " + n + " videos", less: "Show fewer", now: "NOW SHOWING", filters: "YouTube playlists", list: "Videos" },
+    ar: { play: "تشغيل الفيديو", watch: "مشاهدة", more: n => "عرض كل الفيديوهات (" + n + ")", less: "عرض أقل", now: "معروض الآن", filters: "قوائم التشغيل", list: "الفيديوهات" }
   };
 
   const chips = [...app.querySelectorAll(".yt-chip")];
+  const filtersEl = app.querySelector(".yt-filters");
+  const posterEl = document.getElementById("ytPoster");
+  const plTagEl = document.getElementById("ytPlTag");
+  const durEl = document.getElementById("ytDur");
+  const playBtn = document.getElementById("ytPlay");
+  const titleEl = document.getElementById("ytTitle");
+  const subEl = document.getElementById("ytSub");
+  const actPl = document.getElementById("ytActPl");
+  const actDur = document.getElementById("ytActDur");
+  const descEl = document.getElementById("ytDesc");
+  const watchEl = document.getElementById("ytWatch");
+  const plLinkEl = document.getElementById("ytPlLink");
+  const ctName = app.querySelector(".yt-ct-name");
+  const ctNum = app.querySelector(".yt-ct-num");
+  const moreWrap = document.getElementById("ytMoreWrap");
+  const moreBtn = document.getElementById("ytMore");
+
+  /* counts are derived from VIDEOS, so adding a line updates the chip numbers automatically */
+  const counts = { all: VIDEOS.length, p1: 0, p2: 0, p3: 0, p4: 0 };
+  VIDEOS.forEach(v => { counts[v.pl] = (counts[v.pl] || 0) + 1; });
   chips.forEach(ch => {
+    const cc = ch.querySelector(".yt-cc");
+    if (cc && counts[ch.dataset.f] != null) cc.textContent = String(counts[ch.dataset.f]);
     const cn = ch.querySelector(".yt-cn"), p = PL[ch.dataset.f];
     if (cn && p) {
       const en = cn.getAttribute("data-en"), ar = cn.getAttribute("data-ar");
@@ -123,546 +137,237 @@ const setBidiText = (el, text, arClass) => {
     }
   });
 
-  const ctName = app.querySelector(".yt-ct-name");
-  const ctNum = app.querySelector(".yt-ct-num");
-  const actLink = document.getElementById("ytActLink");
-  const actT1 = document.getElementById("ytActT1");
-  const actT2 = document.getElementById("ytActT2");
-  const actPl = document.getElementById("ytActPl");
-  const actDur = document.getElementById("ytActDur");
-  const actPlay = document.getElementById("ytActPlay");
-  const actPlLink = document.getElementById("ytActPlLink");
-  const pdescs = [...app.querySelectorAll(".yt-pdesc")];
-  const posCur = document.getElementById("ytPosCur");
-  const posTot = document.getElementById("ytPosTot");
-  const btnPrev = document.getElementById("ytPrev");
-  const btnNext = document.getElementById("ytNext");
-  const pad2 = n => (n < 10 ? "0" : "") + n;
-
-  /* counts are derived from VIDEOS, so adding a line updates the index numbers automatically */
-  const counts = { all: VIDEOS.length, p1: 0, p2: 0, p3: 0, p4: 0 };
-  VIDEOS.forEach(v => { counts[v.pl] = (counts[v.pl] || 0) + 1; });
-  chips.forEach(ch => {
-    const cc = ch.querySelector(".yt-cc");
-    if (cc && counts[ch.dataset.f] != null) cc.textContent = String(counts[ch.dataset.f]);
-  });
-
-  /* ---------- geometry: everything is measured from the real stage box ---------- */
-  let geom = { W: 0, H: 0, cw: 200, R: 226, hc: 112.5, pitch: 90 };
-  const measure = () => {
-    const W = stage.clientWidth || 0;
-    const H = stage.clientHeight || 0;
-    if (!W || !H) return false;
-    const cw = clamp(W * 0.36, 118, 200);
-    const R = Math.min(238, W * 0.32);
-    const hc = cw * 9 / 16;
-    const pitch = clamp((H * 0.5 - 18 - 0.45 * hc) / 2.25, hc * 0.75, hc * 1.25);
-    geom = { W: W, H: H, cw: cw, R: R, hc: hc, pitch: pitch };
-    ring.style.setProperty("--hcw", cw.toFixed(1) + "px");
-    return true;
-  };
-
-  /* fixed pool of 22 poster elements (the visible ribbon recycles them through the list) */
-  const pool = [];
-  for (let j = 0; j < POOL; j++) {
-    const el = document.createElement("a");
-    el.className = "yt-hcard";
-    el.target = "_blank";
-    el.rel = "noopener noreferrer";
-    el.tabIndex = -1;
-    el.draggable = false;
-    el.setAttribute("draggable", "false");
-    el.addEventListener("dragstart", e => e.preventDefault());
-    el.style.visibility = "hidden";
-    el.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async" draggable="false"><span class="yt-hplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="yt-hdur" aria-hidden="true"></span><span class="yt-hcap" aria-hidden="true"></span>';
-    ring.appendChild(el);
-    pool.push({
-      el: el, j: j,
-      img: el.querySelector("img"),
-      durEl: el.querySelector(".yt-hdur"),
-      capEl: el.querySelector(".yt-hcap"),
-      p: 0, vidI: -1, vid: null, hidden: true,
-      act: 0, tact: 0, lift: 0, tlift: 0
-    });
-  }
-  const slots = pool;
-
+  /* ---------- state ---------- */
   let filter = "all";
-  let layout = { list: VIDEOS, n: VIDEOS.length, m: Math.min(POOL, VIDEOS.length), dphi: DPHI };
-  let activeSlot = null, hoverSlot = null;
-  let running = false, rafId = 0, lastT = 0, inView = true;
-  let tween = null, swap = null, swapFade = 1, pendingList = null;
-  let lastInteract = 0, holdUntil = 0;
-  let wheelTarget = 0, autoRamp = 1;
+  let expanded = false;
+  let cur = VIDEOS[0];
+  let mediaOn = false;
+  let cards = [];                       /* [{ v, btn, img, plName, title, now }] for the rendered cards */
+  const listFor = f => (f === "all" ? VIDEOS.slice() : VIDEOS.filter(v => v.pl === f));
 
-  /* soft whoosh for playlist chips (Web Audio, no file, created on first click) */
-  let actx = null, noiseBuf = null;
-  const whoosh = () => {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!actx) actx = new AC();
-      if (actx.state === "suspended") { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
-      if (!noiseBuf) {
-        const len = Math.max(1, Math.floor(actx.sampleRate * 0.55));
-        noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
-        const d = noiseBuf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      }
-      const t0 = actx.currentTime;
-      const src = actx.createBufferSource(); src.buffer = noiseBuf;
-      const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
-      bp.frequency.setValueAtTime(320, t0);
-      bp.frequency.exponentialRampToValueAtTime(1400, t0 + 0.28);
-      const g = actx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.10, t0 + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.48);
-      src.connect(bp); bp.connect(g); g.connect(actx.destination);
-      src.start(t0); src.stop(t0 + 0.5);
-    } catch (_) {}
-  };
+  /* how many cards fit neatly in whole rows for the current width (4 / 3 / 2 columns, 6 on phones) */
+  const mq4 = matchMedia("(min-width:1181px)"), mq3 = matchMedia("(min-width:821px)"), mq2 = matchMedia("(min-width:701px)");
+  const limit = () => (mq4.matches ? 8 : mq3.matches ? 9 : mq2.matches ? 8 : 6);
 
-  /* small preload cache: the next thumbs beyond the visible window */
-  let mediaOn = false;                     /* false until: intro gate passed AND section near the viewport (no poster requests at boot) */
-  const preloaded = new Map();
-  const preloadOne = v => {
+  const gateUp = () => !!(document.body && document.body.classList.contains("gate-locked"));
+  const ytThumb = v => "https://i.ytimg.com/vi/" + v.id + "/maxresdefault.jpg";
+  const watchUrl = v => "https://www.youtube.com/watch?v=" + v.id;
+
+  /* ---------- featured ---------- */
+  const setPoster = v => {
     if (!mediaOn) return;
-    if (!v || !v.thumb || preloaded.has(v.thumb)) return;
-    if (preloaded.size > 40) preloaded.clear();
-    const im = new Image();
-    im.decoding = "async";
-    im.src = v.thumb;
-    preloaded.set(v.thumb, im);
+    const token = v.id;
+    posterEl.classList.add("is-swap");
+    const apply = src => {
+      if (cur.id !== token) return;
+      posterEl.src = src;
+      posterEl.classList.remove("is-swap");
+    };
+    /* local thumb first (instant, no request to YouTube), then upgrade to the sharp 1280×720 if it exists */
+    const local = new Image();
+    local.onload = local.onerror = () => {
+      apply(v.thumb);
+      const hi = new Image();
+      hi.referrerPolicy = "no-referrer";
+      hi.onload = () => { if (hi.naturalWidth >= 640 && cur.id === token) posterEl.src = hi.src; };
+      hi.src = ytThumb(v);
+    };
+    local.src = v.thumb;
   };
-  const preloadAround = (list, idx, forward, back) => {
-    const n = list.length;
-    if (!n) return;
-    for (let k = 1; k <= (forward || 8); k++) preloadOne(list[mod(idx + k, n)]);
-    for (let k = 1; k <= (back || 3); k++) preloadOne(list[mod(idx - k, n)]);
-  };
-  const listFor = f => (f === "all" ? VIDEOS : VIDEOS.filter(v => v.pl === f));
 
-  /* fill one slot with a video (src / href / title / colour / duration) */
-  const assignSlot = (s, di) => {
-    const n = layout.n;
-    if (!n) return;
-    di = mod(di, n);
-    const v = layout.list[di];
+  const stopPlayer = () => {
+    const f = player.querySelector("iframe");
+    if (f) f.remove();
+    player.classList.remove("is-playing");
+  };
+
+  const renderFeature = () => {
+    const l = lang(), v = cur, p = PL[v.pl];
+    feature.style.setProperty("--pc", p.color);
+    feature.style.setProperty("--pr", p.rgb);
+    const main = setBidiText(titleEl, l === "ar" ? v.ar : v.en);
+    const other = l === "ar" ? v.en : v.ar;
+    setBidiText(subEl, other && other !== main ? other : "");
+    plTagEl.textContent = p[l];
+    actPl.textContent = p[l];
+    durEl.textContent = actDur.textContent = v.dur || "";
+    durEl.hidden = actDur.hidden = !v.dur;
+    descEl.textContent = p.desc[l];
+    watchEl.href = watchUrl(v);
+    plLinkEl.href = plUrl(v.pl);
+    posterEl.alt = main;
+    playBtn.setAttribute("aria-label", LAB[l].play + ": " + main);
+  };
+
+  const markCurrent = () => {
+    cards.forEach(c => {
+      const on = c.v.id === cur.id;
+      c.btn.classList.toggle("is-current", on);
+      if (on) c.btn.setAttribute("aria-current", "true"); else c.btn.removeAttribute("aria-current");
+    });
+  };
+
+  const select = (v, opts) => {
     if (!v) return;
-    const same = s.vidI === di && s.vid === v;
-    s.vidI = di; s.vid = v;
-    if (same) return;
-    const href = "https://www.youtube.com/watch?v=" + v.id;
-    if (s.el.getAttribute("href") !== href) s.el.setAttribute("href", href);
-    if (s.img.getAttribute("src") !== v.thumb) {
-      if (mediaOn) {
-        s.img.setAttribute("src", v.thumb);
-        preloadOne(v);
-      }
-    }
-    s.el.classList.remove("yt-p1", "yt-p2", "yt-p3", "yt-p4");
-    s.el.classList.add("yt-" + v.pl);
+    const changed = v.id !== cur.id;
+    cur = v;
+    if (changed) stopPlayer();
+    renderFeature();
+    setPoster(v);
+    markCurrent();
+    if (opts && opts.reveal) revealPlayer();
+  };
+
+  /* bring the featured player into view if it is scrolled out (cards sit below it) */
+  const revealPlayer = () => {
+    const hdr = ((document.querySelector(".site-header") || {}).offsetHeight || 68) + 22;
+    const r = player.getBoundingClientRect();
+    if (r.top >= hdr && r.bottom <= innerHeight - 8) return;
+    const y = Math.max(0, r.top + (window.scrollY || 0) - hdr - 6);
+    if (Math.abs(y - (window.scrollY || 0)) > innerHeight * 0.9) window.__tmJumpUntil = performance.now() + 1500;
+    if (window.__lenis && typeof window.__lenis.scrollTo === "function") window.__lenis.scrollTo(y, { duration: reduce ? 0 : 0.9 });
+    else window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
+  };
+
+  const play = () => {
+    if (player.classList.contains("is-playing")) return;
+    try { if (window.__tmMusic && window.__tmMusic.playing && window.__tmMusic.pause) window.__tmMusic.pause(); } catch (_) {}
+    const f = document.createElement("iframe");
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(cur.id) + "?autoplay=1&rel=0&playsinline=1";
+    f.title = (lang() === "ar" ? cur.ar : cur.en);
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    player.appendChild(f);
+    player.classList.add("is-playing");
+  };
+  playBtn.addEventListener("click", play);
+
+  /* ---------- grid ---------- */
+  const svgPlay = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  const makeCard = (v, i) => {
+    const p = PL[v.pl];
+    const li = document.createElement("li");
+    li.className = "is-in";
+    li.style.setProperty("--d", String(Math.min(i, 11)));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "yt-card";
+    btn.style.setProperty("--pc", p.color);
+    btn.style.setProperty("--pr", p.rgb);
+    btn.innerHTML =
+      '<span class="yt-thumb"><img alt="" width="320" height="180" loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
+      (v.dur ? '<span class="yt-cdur"></span>' : "") +
+      '<span class="yt-cplay">' + svgPlay + '</span><span class="yt-cnow"></span></span>' +
+      '<span class="yt-cbody"><span class="yt-cpl"><i aria-hidden="true"></i><span class="yt-cpn"></span></span><span class="yt-ctitle"></span></span>';
+    const c = {
+      v, btn, li,
+      img: btn.querySelector("img"),
+      plName: btn.querySelector(".yt-cpn"),
+      title: btn.querySelector(".yt-ctitle"),
+      now: btn.querySelector(".yt-cnow")
+    };
+    const d = btn.querySelector(".yt-cdur");
+    if (d) d.textContent = v.dur;
+    btn.addEventListener("click", () => select(v, { reveal: true }));
+    li.appendChild(btn);
+    return c;
+  };
+
+  const labelCards = () => {
     const l = lang();
-    const tMain = setBidiText(s.capEl, l === "ar" ? v.ar : v.en);
-    if (s.durEl) s.durEl.textContent = v.dur || "";
-    s.el.setAttribute("aria-label", tMain + (v.dur ? " — " + v.dur : ""));
-    s.img.alt = tMain;
+    cards.forEach(c => {
+      const t = setBidiText(c.title, l === "ar" ? c.v.ar : c.v.en);
+      c.plName.textContent = PL[c.v.pl][l];
+      c.now.textContent = LAB[l].now;
+      c.img.alt = "";
+      c.btn.setAttribute("aria-label", t + (c.v.dur ? " — " + c.v.dur : ""));
+    });
   };
 
-  const updateActivePanel = (v, vidI) => {
-    if (!v) return;
-    const l = lang();
-    setBidiText(actT1, l === "ar" ? v.ar : v.en, "yt-act-t1-ar");
-    setBidiText(actT2, l === "ar" ? v.en : v.ar, "yt-act-t2-ar");
-    if (actPl) actPl.textContent = PL[v.pl][l];
-    if (actDur) actDur.textContent = v.dur || "";
-    const href = "https://www.youtube.com/watch?v=" + v.id;
-    if (actLink) actLink.href = href;
-    if (actPlay) actPlay.href = href;
-    if (actPlLink) actPlLink.href = PL[v.pl].url;
-    app.style.setProperty("--ac", PL[v.pl].color);
-    app.style.setProperty("--ac-rgb", PL[v.pl].rgb);
-    pdescs.forEach(p => { p.hidden = p.dataset.f !== v.pl; });
-    if (posCur) posCur.textContent = pad2(mod(vidI, layout.n) + 1);
-    if (posTot) posTot.textContent = pad2(layout.n);
-    if (mediaOn) preloadAround(layout.list, mod(vidI, layout.n), 8, 3);
+  const hydrate = () => {
+    cards.forEach(c => { if (mediaOn && c.img.getAttribute("src") !== c.v.thumb) c.img.setAttribute("src", c.v.thumb); });
   };
 
-  const setActive = (s) => {
-    if (!s || s === activeSlot) return;
-    if (activeSlot) activeSlot.el.classList.remove("is-active");
-    activeSlot = s;
-    s.el.classList.add("is-active");
-    for (let i = 0; i < slots.length; i++) slots[i].tact = slots[i] === s ? 1 : 0;
-    if (s.vid) updateActivePanel(s.vid, s.vidI);
+  const renderCounter = () => {
+    const l = lang(), list = listFor(filter);
+    if (ctName) ctName.textContent = PL[filter][l];
+    if (ctNum) ctNum.textContent = String(list.length);
   };
 
-  const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const opacityDepth = c => {
-    const t = clamp((c - 0.02) / 0.40, 0, 1);
-    return t * t * (3 - 2 * t);
+  const renderMore = list => {
+    const l = lang(), lim = limit();
+    moreWrap.hidden = list.length <= lim;
+    moreBtn.textContent = expanded ? LAB[l].less : LAB[l].more(list.length);
+    moreBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
   };
 
-  const hideSlot = s => {
-    if (hoverSlot === s) { hoverSlot = null; s.tlift = 0; s.el.classList.remove("is-hover"); }
-    if (s.hidden) return;
-    s.hidden = true;
-    s.el.style.visibility = "hidden";
-    s.el.style.opacity = "0";
-    s.el.style.pointerEvents = "none";
-    s.el.tabIndex = -1;
+  const renderGrid = () => {
+    const list = listFor(filter), lim = limit();
+    const shown = expanded ? list : list.slice(0, lim);
+    grid.textContent = "";
+    cards = shown.map((v, i) => makeCard(v, i));
+    const frag = document.createDocumentFragment();
+    cards.forEach(c => frag.appendChild(c.li));
+    grid.appendChild(frag);
+    grid.setAttribute("aria-label", LAB[lang()].list);
+    labelCards();
+    hydrate();
+    markCurrent();
+    renderCounter();
+    renderMore(list);
   };
 
-  /* wrap the ribbon when a card leaves the hidden end (±m/2); invisible swap */
-  const advance = (dp) => {
-    const m = layout.m;
-    if (!m || !dp || layout.arc) return;
-    const half = m / 2;
-    for (let j = 0; j < m; j++) {
-      const s = slots[j];
-      s.p += dp;
-      if (s.p >= half) {
-        s.p -= m;
-        assignSlot(s, s.vidI + m);
-      } else if (s.p < -half) {
-        s.p += m;
-        assignSlot(s, s.vidI - m);
-      }
+  moreBtn.addEventListener("click", () => {
+    expanded = !expanded;
+    const keepY = window.scrollY || 0;
+    renderGrid();
+    if (!expanded) {                                   /* collapsing: keep the grid's top in view */
+      const r = grid.getBoundingClientRect(), hdr = ((document.querySelector(".site-header") || {}).offsetHeight || 68) + 20;
+      if (r.top < hdr) window.scrollTo({ top: keepY + r.top - hdr - 80, behavior: reduce ? "auto" : "smooth" });
     }
-  };
-
-  /* paint the ribbon: screen-parallel billboards at 3D (x,y,z); culled/faded inside the stage box */
-  const renderScene = () => {
-    if (reduce) return;
-    const W = geom.W, H = geom.H, cw = geom.cw, hc = geom.hc, R = geom.R, pitch = geom.pitch;
-    if (!W || !H) return;
-    const m = layout.m, dphi = layout.dphi;
-    const halfM = m / 2;
-    const halfW = W / 2, halfH = H / 2;
-    let best = null, bestKey = 1e18;
-    for (let j = 0; j < POOL; j++) {
-      const s = slots[j];
-      if (j >= m) { hideSlot(s); continue; }
-      const p = s.p;
-      const ang = -p * dphi;
-      const c = Math.cos(ang), sn = Math.sin(ang);
-      const x = R * sn, y = -p * pitch, z = R * c;
-      const f = PERSP / (PERSP - z);
-      const cx = x * f, cy = y * f;
-      const front = (c + 1) / 2;
-      const sBase = 0.62 + 0.30 * front;
-      const sc = sBase * (1 + 0.035 * s.act + 0.045 * s.lift);
-      const sMax = sBase * 1.08;
-      const hw = cw * sMax * 0.5 * f;
-      const hh = hc * sMax * 0.5 * f;
-      let op = opacityDepth(c);
-      if (!layout.arc) op *= clamp((halfM - Math.abs(p) - 0.04) / 0.38, 0, 1);
-      const fit = Math.min(halfW - 6 - Math.abs(cx) - hw, halfH - 6 - Math.abs(cy) - hh);
-      op *= clamp(fit / 36, 0, 1);
-      op *= swapFade;
-      if (op < 0.012) {
-        hideSlot(s);
-      } else {
-        s.hidden = false;
-        const el = s.el;
-        el.style.visibility = "visible";
-        el.style.opacity = op.toFixed(3);
-        el.style.pointerEvents = op > 0.07 ? "auto" : "none";
-        el.tabIndex = op > 0.12 ? 0 : -1;
-        el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px," + z.toFixed(1) + "px) scale(" + sc.toFixed(3) + ")";
-      }
-      const key = Math.abs(p) * 10 + (p > 0 ? 1 : 0);
-      if (key < bestKey) { bestKey = key; best = s; }
-    }
-    if (!layout.arc && best && best !== activeSlot) setActive(best);
-  };
-
-  /* reduced-motion static grid: list order, no transforms, no rotation */
-  const applyReduceList = () => {
-    if (activeSlot) activeSlot.el.classList.remove("is-active");
-    activeSlot = null;
-    for (let j = 0; j < POOL; j++) {
-      const s = slots[j];
-      s.p = 0; s.act = 0; s.tact = 0; s.lift = 0; s.tlift = 0;
-      s.el.classList.remove("is-hover");
-      s.el.style.cssText = "";
-      s.el.tabIndex = j < layout.m ? 0 : -1;
-      if (j < layout.m) {
-        s.hidden = false;
-        s.el.classList.remove("is-off");
-        assignSlot(s, j);
-      } else {
-        s.hidden = true;
-        s.el.classList.add("is-off");
-      }
-    }
-    if (layout.m) setActive(slots[0]);
-  };
-
-  const applyList = (list, opts) => {
-    opts = opts || {};
-    const n = list.length;
-    const m = Math.min(POOL, n);
-    const arc = n <= 2;                         /* a 2-video playlist: show both posters as a fixed fan */
-    layout = { list: list, n: n, m: m, dphi: arc ? DPHI_SMALL : DPHI, arc: arc };
-    tween = null;
-    wheelTarget = 0;
-    hoverSlot = null;
-    if (!opts.keepFade) swapFade = 1;
-    if (reduce) { applyReduceList(); return; }
-    if (activeSlot) { activeSlot.el.classList.remove("is-active"); }
-    activeSlot = null;
-    const spacing = n === 2 ? 1.5 : (n === 3 ? 1.1 : 1.0);
-    for (let j = 0; j < POOL; j++) {
-      const s = slots[j];
-      s.el.classList.remove("is-active", "is-hover");
-      if (j < layout.m) {
-        if (arc) {
-          const center = n === 2 ? 0 : Math.floor(m / 2);
-          s.p = (j - (m - 1) / 2) * spacing;
-          assignSlot(s, mod(j - center, n));
-        } else {
-          s.p = j - Math.floor(m / 2);
-          assignSlot(s, mod(-Math.round(s.p), n));
-        }
-        s.act = 0; s.tact = 0; s.lift = 0; s.tlift = 0;
-        s.hidden = false;
-        s.el.classList.remove("is-off");
-      } else {
-        s.el.classList.add("is-off");
-        hideSlot(s);
-      }
-    }
-    if (layout.m) {
-      const center = arc ? (n === 2 ? 0 : Math.floor(m / 2)) : Math.floor(m / 2);
-      setActive(slots[center]);
-    }
-    renderScene();
-  };
-
-  const frame = now => {
-    rafId = 0;
-    if (!running) return;
-    const dt = clamp((now - (lastT || now)) / 1000, 0.001, 0.05);
-    lastT = now;
-
-    const kA = 1 - Math.exp(-dt * 9);
-    for (let i = 0; i < POOL; i++) {
-      const s = slots[i];
-      s.lift += (s.tlift - s.lift) * kA;
-      s.act += (s.tact - s.act) * kA;
-    }
-
-    if (swap) {
-      const k = clamp((now - swap.t0) / swap.dur, 0, 1);
-      if (swap.phase === "out") {
-        swapFade = 1 - k;
-        if (k >= 1) {
-          applyList(pendingList || listFor(filter), { keepFade: true });
-          swap = { phase: "in", t0: now, dur: 300 };
-          swapFade = 0;
-        }
-      } else {
-        swapFade = k;
-        if (k >= 1) { swap = null; swapFade = 1; lastInteract = now; holdUntil = now + SETTLE_HOLD; }
-      }
-      renderScene();
-      rafId = requestAnimationFrame(frame);
-      return;
-    }
-
-    let dp = 0;
-    if (tween) {
-      const k = clamp((now - tween.t0) / tween.dur, 0, 1);
-      const applied = easeInOut(k) * tween.delta;
-      dp = applied - tween.applied;
-      tween.applied = applied;
-      if (k >= 1) tween = null;
-    } else {
-      /* mouse-wheel target: the wheel only queues travel, the frame eases toward it (never overshoots) */
-      if (wheelTarget) {
-        if (Math.abs(wheelTarget) <= 0.0005) {
-          wheelTarget = 0;
-        } else {
-          const step = wheelTarget * (1 - Math.exp(-dt * WHEEL_EASE));
-          wheelTarget -= step;
-          if (Math.abs(wheelTarget) < 0.0005) wheelTarget = 0;
-          dp += step;
-        }
-      }
-      /* hover pause: any card under the pointer stops the drift completely; leave ramps it back gently */
-      if (hoverSlot) autoRamp = 0;
-      else if (autoRamp < 1) {
-        autoRamp += (1 - autoRamp) * (1 - Math.exp(-dt * AUTO_RESUME));
-        if (autoRamp > 0.999) autoRamp = 1;
-      }
-      if (inView && !layout.arc && !wheelTarget && now > holdUntil && now - lastInteract > 1500) {
-        const tps = AUTO_TURNS * (TAU / layout.dphi);   /* card steps per second */
-        const dwell = 1 - DWELL_EASE * Math.cos(TAU * mod(slots[0].p, 1)); /* slow at card centre */
-        dp += tps * dwell * autoRamp * dt;
-      }
-    }
-    if (dp) advance(dp);
-    renderScene();
-    rafId = requestAnimationFrame(frame);
-  };
-  const kick = () => {
-    if (running && !rafId && !reduce) {
-      if (!lastT) lastT = performance.now();
-      rafId = requestAnimationFrame(frame);
-    }
-  };
-  const setRunning = () => {
-    const want = inView && !reduce && !document.hidden;
-    if (want === running) return;
-    running = want;
-    if (running) { lastT = performance.now(); kick(); }
-    else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-  };
-
-  const stepVideo = dir => {
-    if (reduce || swap) return;
-    lastInteract = performance.now();
-    holdUntil = 0;
-    if (layout.arc) {
-      const n = layout.n;
-      if (!n || !activeSlot) return;
-      const want = mod(activeSlot.vidI + (dir > 0 ? 1 : -1), n);
-      for (let j = 0; j < layout.m; j++) {
-        if (slots[j].vidI === want) { setActive(slots[j]); break; }
-      }
-      return;
-    }
-    tween = null;
-    wheelTarget = 0;
-    tween = { t0: performance.now(), dur: 420, delta: dir > 0 ? 1 : -1, applied: 0 };
-    kick();
-  };
-
-  /* mouse wheel / trackpad over the stage turns the ribbon: vertical wheel = prev/next (down = next,
-     up = prev), horizontal trackpad = nudge, shift+wheel = nudge. Each event only adds a small step
-     (~0.15–0.18 card per notch, capped per event and capped in total) to a wheel target; the frame
-     loop eases the ribbon toward that target so it glides instead of jumping — no drag, no inertia.
-     The page scroll is held while the pointer is over the stage (capture listener on the wrap, so
-     cards/arrows/overlays are included) and a wheel outside the stage scrolls the page normally.
-     Reduced-motion grid keeps page scroll. */
-  stageWrap.addEventListener("wheel", e => {
-    if (e.stopPropagation) e.stopPropagation();    /* a wheel on the stage never reaches page-level flight/scroll hooks */
-    if (reduce) return;
-    const k = e.deltaMode === 1 ? 32 : (e.deltaMode === 2 ? 120 : 1); /* Firefox lines / page mode → px-like steps */
-    const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    const dx = horiz ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-    const dy = dx ? 0 : e.deltaY;
-    if (!dx && !dy) return;
-    e.preventDefault();
-    if (swap) return;                              /* ignore wheel while a playlist swap fades */
-    if (tween) { wheelTarget += tween.delta - tween.applied; tween = null; } /* keep the rest of an arrow tween moving */
-    const raw = dx ? -(dx * k) : (dy * k);         /* wheel down (deltaY > 0) = next video */
-    const step = clamp(raw * WHEEL_STEP, -WHEEL_EVENT_MAX, WHEEL_EVENT_MAX);
-    if (!step) return;
-    wheelTarget = clamp(wheelTarget + step, -WHEEL_TARGET_MAX, WHEEL_TARGET_MAX);
-    lastInteract = performance.now(); holdUntil = 0;
-    kick();
-  }, { passive: false, capture: true });
-
-  /* keyboard prev/next on the focused stage */
-  stage.addEventListener("keydown", e => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    if (reduce || swap) return;
-    e.preventDefault();
-    stepVideo(e.key === "ArrowRight" ? 1 : -1);
   });
 
-  if (btnPrev) btnPrev.addEventListener("click", () => { stepVideo(-1); });
-  if (btnNext) btnNext.addEventListener("click", () => { stepVideo(1); });
-
-  /* hover lift + hover title; in reduced mode hover/focus updates the panel */
-  slots.forEach(s => {
-    s.el.addEventListener("pointerenter", () => {
-      if (reduce) { if (s.vid && !s.el.classList.contains("is-off")) setActive(s); return; }
-      if (s.hidden) return;
-      hoverSlot = s;
-      s.el.classList.add("is-hover");
-      s.tlift = 1;
-    });
-    s.el.addEventListener("pointerleave", () => {
-      if (hoverSlot === s) hoverSlot = null;
-      s.el.classList.remove("is-hover");
-      s.tlift = 0;
-    });
-    s.el.addEventListener("focus", () => {
-      if (reduce && s.vid) setActive(s);
-    });
-  });
-
-  /* filter chips: fade the coil, reset the ribbon with the new list, fade back in */
-  const setFilter = (f, opts) => {
-    if (!PL[f] || (f === filter)) return;
+  /* ---------- playlist filter ---------- */
+  const setFilter = f => {
+    if (!PL[f] || f === filter) return;
     filter = f;
+    expanded = false;
     app.dataset.filter = f;
-    const list = listFor(f);
     chips.forEach(ch => {
       const on = ch.dataset.f === f;
       ch.classList.toggle("is-active", on);
       ch.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    if (ctName) ctName.textContent = PL[f][lang()];
-    if (ctNum) ctNum.textContent = String(list.length);
-    preloadAround(list, 0, 10, 2);
-    if (opts && opts.sound) whoosh();
-    lastInteract = performance.now(); tween = null; wheelTarget = 0; holdUntil = 0;
-    if (reduce) { applyList(list); return; }
-    if (swap) { swap = null; }
-    pendingList = list;
-    swap = { phase: "out", t0: performance.now(), dur: 150 };
-    swapFade = 1;
-    lastInteract = performance.now();
-    kick();
+    renderGrid();
+    if (f !== "all" && cur.pl !== f) select(listFor(f)[0]);
   };
-  chips.forEach(ch => {
-    ch.addEventListener("click", () => setFilter(ch.dataset.f, { sound: true }));
-    ch.addEventListener("pointerenter", () => {
-      const list = listFor(ch.dataset.f);
-      if (list && list.length) preloadAround(list, 0, 8, 0);
-    });
-  });
+  chips.forEach(ch => ch.addEventListener("click", () => setFilter(ch.dataset.f)));
 
-  /* labels + active panel follow the page language */
-  const LAB = {
-    en: { index: "YouTube playlists", stage: "YouTube video ribbon — use the side arrows, the mouse wheel or the arrow keys to move, Enter to open", prev: "Previous video", next: "Next video" },
-    ar: { index: "قوائم تشغيل يوتيوب", stage: "شريط فيديوهات يوتيوب — استخدم الأسهم أو عجلة الماوس أو أزرار الكيبورد للتنقل، Enter للفتح", prev: "الفيديو السابق", next: "الفيديو التالي" }
-  };
+  /* ---------- language ---------- */
   const syncLang = () => {
     const l = lang();
-    const idxEl = app.querySelector(".yt-index");
-    if (idxEl) idxEl.setAttribute("aria-label", LAB[l].index);
-    stage.setAttribute("aria-label", LAB[l].stage);
-    if (btnPrev) btnPrev.setAttribute("aria-label", LAB[l].prev);
-    if (btnNext) btnNext.setAttribute("aria-label", LAB[l].next);
-    chips.forEach(ch => {
-      const cn = ch.querySelector(".yt-cn");
-      if (cn) { const v = cn.getAttribute(l === "ar" ? "data-ar" : "data-en"); if (v) cn.textContent = v; }
-    });
-    app.querySelectorAll("[data-en][data-ar]").forEach(el => {
-      if (el.classList.contains("yt-cn") || el === actT1 || el === actT2) return;
-      const v = el.getAttribute(l === "ar" ? "data-ar" : "data-en");
-      if (v != null) el.textContent = v;
-    });
-    if (ctName) ctName.textContent = PL[filter][l];
-    for (let i = 0; i < POOL; i++) {
-      const s = slots[i];
-      if (!s.vid) continue;
-      const tMain = setBidiText(s.capEl, l === "ar" ? s.vid.ar : s.vid.en);
-      s.el.setAttribute("aria-label", tMain + (s.vid.dur ? " — " + s.vid.dur : ""));
-      s.img.alt = tMain;
-    }
-    if (activeSlot && activeSlot.vid) updateActivePanel(activeSlot.vid, activeSlot.vidI);
+    if (filtersEl) filtersEl.setAttribute("aria-label", LAB[l].filters);
+    renderFeature();
+    labelCards();
+    renderCounter();
+    renderMore(listFor(filter));
   };
-  syncLang();
-  new MutationObserver(() => { syncLang(); }).observe(root, { attributes: true, attributeFilter: ["lang", "dir"] });
+  if ("MutationObserver" in window) {
+    new MutationObserver(() => requestAnimationFrame(syncLang)).observe(root, { attributes: true, attributeFilter: ["lang", "dir"] });
+  }
 
-  /* background parallax (transform only, cheap) */
+  /* re-flow the "whole rows" limit when the breakpoint changes */
+  let lastLim = limit(), rz = 0;
+  addEventListener("resize", () => {
+    clearTimeout(rz);
+    rz = setTimeout(() => {
+      const n = limit();
+      if (n !== lastLim) { lastLim = n; renderGrid(); }
+    }, 120);
+  });
+
+  /* ---------- background parallax (transform only, cheap) ---------- */
   let pRaf = 0;
   const parallax = () => {
     pRaf = 0;
@@ -675,18 +380,13 @@ const setBidiText = (el, text, arClass) => {
   addEventListener("scroll", () => { if (!pRaf) pRaf = requestAnimationFrame(parallax); }, { passive: true });
   parallax();
 
-  /* posters + background image load only after the intro gate has been passed AND the section is near the
-     viewport (same 240px margin as the animation gate). Before this, zero poster requests are made. */
-  const gateUp = () => !!(document.body && document.body.classList.contains("gate-locked"));
+  /* ---------- media loads only after the intro gate AND when the section is near the viewport ---------- */
   const warmMedia = () => {
     if (mediaOn || gateUp()) return;
     mediaOn = true;
     sec.classList.add("yt-warm");
-    for (let j = 0; j < POOL; j++) {
-      const s = slots[j];
-      if (s.vid && s.vid.thumb && s.img.getAttribute("src") !== s.vid.thumb) s.img.setAttribute("src", s.vid.thumb);
-    }
-    if (layout.m) preloadAround(layout.list, mod(activeSlot ? activeSlot.vidI : 0, layout.n), 8, 3);
+    hydrate();
+    setPoster(cur);
   };
   const nearSection = () => {
     const r = sec.getBoundingClientRect();
@@ -695,13 +395,12 @@ const setBidiText = (el, text, arClass) => {
   const maybeWarm = () => { if (!mediaOn && !gateUp() && nearSection()) warmMedia(); };
   if (document.body) {
     if ("MutationObserver" in window) {
-      new MutationObserver(() => { if (!gateUp()) maybeWarm(); })
-        .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      new MutationObserver(() => { if (!gateUp()) maybeWarm(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     }
     maybeWarm();
   }
 
-  /* entrance + in-view gate */
+  /* ---------- entrance + in-view gate ---------- */
   if ("IntersectionObserver" in window) {
     const ioIn = new IntersectionObserver(es => {
       if (!es.some(e => e.isIntersecting)) return;
@@ -710,65 +409,24 @@ const setBidiText = (el, text, arClass) => {
       setTimeout(() => sec.classList.add("yt-settled"), 1900);
     }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
     ioIn.observe(sec);
-    const io = new IntersectionObserver(es => {
-      inView = es.some(e => e.isIntersecting);
-      if (inView) warmMedia();
-      setRunning();
-    }, { rootMargin: "240px 0px" });
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) warmMedia(); }, { rootMargin: "240px 0px" });
     io.observe(sec);
   } else {
     sec.classList.add("yt-in", "yt-settled");
-    inView = true;
     warmMedia();
   }
-  document.addEventListener("visibilitychange", setRunning);
 
-  const applyReduce = () => {
-    reduce = mqReduce.matches;
-    app.classList.toggle("yt-reduce", reduce);
-    swap = null; swapFade = 1; tween = null; wheelTarget = 0; hoverSlot = null; autoRamp = 1;
-    if (reduce) {
-      applyList(listFor(filter));
-      setRunning();
-    } else {
-      for (let i = 0; i < POOL; i++) {
-        slots[i].el.classList.remove("is-off");
-        slots[i].el.style.cssText = "";
-        slots[i].hidden = true;
-      }
-      applyList(listFor(filter));
-      setRunning();
-      kick();
-    }
-  };
+  const applyReduce = () => { reduce = mqReduce.matches; app.classList.toggle("yt-reduce", reduce); };
   if (mqReduce.addEventListener) mqReduce.addEventListener("change", applyReduce);
   else if (mqReduce.addListener) mqReduce.addListener(applyReduce);
 
-  let rz = 0;
-  addEventListener("resize", () => {
-    clearTimeout(rz);
-    rz = setTimeout(() => {
-      if (!measure()) return;
-      if (reduce) return;
-      renderScene();
-      kick();
-    }, 70);
-  });
-
-  /* init */
+  /* ---------- init ---------- */
   app.classList.toggle("yt-reduce", reduce);
-  maybeWarm();
-  measure();
-  if (ctName) ctName.textContent = PL.all[lang()];
-  if (ctNum) ctNum.textContent = String(VIDEOS.length);
-  applyList(listFor("all"));
+  renderGrid();
+  renderFeature();
+  markCurrent();
   syncLang();
-  setRunning();
-  if (!reduce) {
-    /* stage size is already fixed by CSS, but re-measure once fonts/layout settle */
-    addEventListener("load", () => { if (measure()) { renderScene(); kick(); } }, { once: true });
-    setTimeout(() => { if (measure()) { renderScene(); kick(); } }, 350);
-  }
+  maybeWarm();
 
   /* 11 · nav / dock / side-rail click on YouTube: the same tinted blur wipe the other sections get,
      with the YouTube tint (red → violet) layered in the exact same veil recipe (see script.min.js). */
