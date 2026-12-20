@@ -993,7 +993,15 @@
   const grab = (k, tries) => {
     const im = (tries === 0 && early[k]) ? early[k] : new Image();
     imgs[k] = im;
-    const ok = () => { state[k] = 1; };
+    /* Firefox-only race (2026-12-20): `complete` + naturalWidth can be true while the
+       image is still decoding (the <head> images use decoding="async"). Chrome decodes
+       synchronously inside texImage2D; Firefox can upload a half-decoded map, so the
+       stone relief renders smeared / "melted" until a refresh (cached = already decoded).
+       Gate the ready flag on decode() so WebGL only ever gets fully decoded pixels. */
+    const ok = () => {
+      if (im.decode) { im.decode().then(() => { state[k] = 1; }).catch(() => { bad(); }); }
+      else state[k] = 1;
+    };
     const bad = () => {
       const opt = (k === "cls" || k === "lz");            /* optional maps: flatCls() / flatLz() stand in for them */
       if (tries < (opt ? 2 : 4)) setTimeout(() => grab(k, tries + 1), 250 * (tries + 1));
@@ -1021,7 +1029,7 @@
     /* step 1: shaders start compiling immediately, in parallel with the downloads */
     if (!started) { started = true; try { startGL(); } catch (e) { console.warn("[tm-intro] GL start failed", e); gl = null; fallback(); return; } }
     if (state.alb === -1 || state.nor === -1 || state.hei === -1) { fallback(); return; }
-    if (!(imgs.alb.naturalWidth && imgs.nor.naturalWidth && imgs.hei.naturalWidth)) return;
+    if (state.alb !== 1 || state.nor !== 1 || state.hei !== 1) return;   /* 2026-12-20: naturalWidth alone is NOT enough — Firefox reports it before decode finishes; state is 1 only after decode() resolves (see grab/ok) */
     if (state.cls === 0 || state.lz === 0) return;                         /* the hollow-size map is still on its way */
     if (!done(prog) || !done(pprog)) return;
     /* step 2: maps + shaders are both here */

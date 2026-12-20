@@ -173,6 +173,16 @@ html[dir="rtl"] .tm-hero-cv { -webkit-mask-image: radial-gradient(ellipse 60% 66
 /* Arabic gate: the Latin name is built from one <i> per letter; keep it left-to-right so it never reads backwards */
 [dir="rtl"] .tm-intro-name { direction: ltr; unicode-bidi: isolate; }
 
+/* Arabic gate (2026-12-20): the tag + "with sound" are set in a Latin-only display font
+   (Michroma/Syncopate) at 9px/8px with .6em/.46em letter-spacing — elegant for Latin,
+   but Arabic letters must JOIN, and letter-spacing breaks the joining while the tiny
+   size makes the disconnected letters unreadable. In RTL: real Arabic font (Cairo),
+   readable size, no tracking. The gate name above stays Latin. */
+[dir="rtl"] .tm-intro-tag { font-family: Cairo, Inter, "Segoe UI", Arial, sans-serif; font-size: 15px; letter-spacing: 0; text-transform: none; }
+[dir="rtl"] .tm-intro-tag em { margin-right: 0; }
+[dir="rtl"] .tm-enter-sub { letter-spacing: 0; margin-right: 0; text-transform: none; }
+[dir="rtl"] .tm-enter-sub > span:last-child { font-family: Cairo, Inter, "Segoe UI", Arial, sans-serif; font-size: 12px; }
+
 /* v6 · Home: the rock rings around the player stay visible and melt softly into the page (mask follows the medallion, any language / screen) */
 .tm-hero-cv, html[dir="rtl"] .tm-hero-cv {
   -webkit-mask-image: radial-gradient(circle at var(--tm-cx, 68%) var(--tm-cy, 50%), #000 calc(var(--tm-r, 220px) * 1.35), rgba(0,0,0,.55) calc(var(--tm-r, 220px) * 2.0), transparent calc(var(--tm-r, 220px) * 2.9));

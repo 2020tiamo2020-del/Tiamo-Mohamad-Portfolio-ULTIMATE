@@ -52,6 +52,24 @@ were restored byte-identical from the original backup, the CSS loop
 was removed from `build-min.sh` the same day, and the script is now
 JS-only.**
 
+**⚠️ CACHE-BUSTING RULE (2026-12-20 — the "nothing changed" lesson):**
+every file the site loads has a `?v=` version in `index.html`
+(e.g. `script.min.js?v=m5`, `contact-fx.min.css?v=m1`). Browsers
+cache by full URL, so **any patch that changes a `.min.js` or
+`.min.css` MUST bump its `?v=` in `index.html`** (and `ar.html`
+via `build_ar.py`), or visitors keep seeing the OLD file.
+On 2026-12-20 the Groups 3+4 fix patch and the contact-fix patch
+were uploaded, the server files were provably new (curl showed the
+parallel probe in `script.min.js` and the red `#ea4335` rules in
+`contact-fx.min.css`), yet the user's browser still showed the old
+buttons and the old slow behaviour — because NO patch had ever
+bumped a version: the original backup's `index.html` had the exact
+same versions as the patched one. The 2026-12-20 cache/gate patch
+bumped all of them (motion m1→m2, nav-dock m4→m5, journey j10→j11,
+script m5→m6, story m3→m4, enhance m2→m3, tm-intro js c4→c5,
+tm-intro css c1→c2, style m1→m2, contact-fx m1→m2). Check this
+first whenever "I uploaded it but nothing changed".
+
 ## The .min sync (2026-12-20)
 
 `motion.*` and `nav-dock.*` had drifted: the live `.min` was NEWER
