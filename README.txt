@@ -7,7 +7,8 @@ CURRENT STATE — 2026-12-20 (read this first; the dated notes below are history
   06 Before & After, 07 Process, 08 Find Me, 09 Start a Project, 10 Contact.
 - Auto-slot galleries (no code edit to add a picture): upload to /images/ as pmN / projectN
   (up to 30 each, webp/jpg/png) or baN-before/baN-after (up to 30 pairs). AI Creation wall: l1..l300.
-  Probing is webp-first and sequential (Group 3, 2026-12-20), so an existing webp costs 1 probe.
+  Probing is webp-first and PARALLEL again (Group 3+4 fix, 2026-12-20): the sequential
+  probe was too slow from Egypt, so all 3 extensions are tried at once per number.
 - Home background (images/home-bg.webp) is NOT preloaded in <head> any more: tm-intro.js starts
   loading it in the background while the intro gate is showing, so it is ready by "Enter".
 - Visitor counter in the footer is an INTENTIONAL display counter (base 8941, +17/day, counts up
@@ -21,8 +22,12 @@ CURRENT STATE — 2026-12-20 (read this first; the dated notes below are history
 - Site is already verified in Google Search Console (3 pages indexed: root EN, ar.html,
   sitemap.xml; 348 impressions / 2 clicks in the last 3 months). The old placeholder
   verification meta tags (content="CODE") were removed 2026-12-20 — no code is needed.
-- Footer: © 2027 Tiamo Mohamad, footer nav (Home / About / Services / Work / Contact) +
-  sitemap link. Contact has WhatsApp (+20 12 7853 6645) and Email (2020tiamo2020@gmail.com).
+- Footer: © 2027 Tiamo Mohamad, footer nav (Home / About / Services / Work / Sitemap).
+  No Contact link in the footer — the footer sits directly under the Contact section, so
+  it would be pointless. The sitemap.xml file and its footer link stay (they help Google).
+  Contact has WhatsApp (+20 12 7853 6645) and Email (2020tiamo2020@gmail.com) — stacked
+  on separate lines, each with its own letter animation and hover colour (WhatsApp green,
+  Gmail red).
 - Before & After: 9 live pairs (ba1-ba9). No "Coming soon" empty slots exist anywhere.
 - Video fallback: the 15 WebM clips (Cinematic 9 + VFX 6) have MP4-fallback code in script.js,
   but no .mp4 files exist yet — an old browser without WebM sees the poster + Facebook reel link.
