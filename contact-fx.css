@@ -30,7 +30,7 @@
 
 /* ===== WhatsApp number: sits under the text, no box; the digits drop in when the section is reached ===== */
 #contact{display:block}
-#contact .contact-btn{display:block;width:fit-content;min-width:0;margin-top:clamp(22px,3.4vh,36px);padding:4px 0;border:0;border-radius:14px;background:none;box-shadow:none;
+#contact a.contact-btn{display:block;width:fit-content;min-width:0;margin-top:clamp(22px,3.4vh,36px);padding:4px 0;border:0;border-radius:14px;background:none;box-shadow:none;
   transition:color .3s,text-shadow .3s}
 #contact .contact-btn:hover{box-shadow:none;text-shadow:none}
 #contact .contact-btn > span{display:block;margin-bottom:4px;font-size:11px;letter-spacing:.22em;color:#9e96ab;text-transform:uppercase}
