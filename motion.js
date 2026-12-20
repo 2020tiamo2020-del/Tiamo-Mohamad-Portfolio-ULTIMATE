@@ -1,620 +1,1539 @@
-/* TIAMO — Motion layer. Independent of script.js: nothing here edits existing logic. */
+/* SYNCED 2026-12-20: source regenerated from the live .min — the .min was newer than the source (music player / dock improvements). Do not edit the .min directly; edit this file and run tools/build-min.sh. */
 (() => {
-"use strict";
-const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const EASE = "cubic-bezier(.16,1,.3,1)";
-const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-
-/* 1 · Circular reveal when switching language (View Transitions API, graceful fallback) */
-const lb = $("#langBtn");
-if (lb && document.startViewTransition && fine) {
-  let pass = false;
-  lb.addEventListener("click", e => {
-    if (pass) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    const r = lb.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    "use strict";
+    const p = (e, r = document) => r.querySelector(e),
+        A = (e, r = document) => [...r.querySelectorAll(e)],
+        _ = "cubic-bezier(.16,1,.3,1)",
+        x = matchMedia("(hover:hover) and (pointer:fine)").matches,
+        H = p("#langBtn");
+    if (H && document.startViewTransition && x) {
+        let e = !1;
+        H.addEventListener("click", r => {
+            if (e) return;
+            r.stopImmediatePropagation(), r.preventDefault();
+            const t = H.getBoundingClientRect(),
+                c = t.left + t.width / 2,
+                i = t.top + t.height / 2,
+                d = Math.hypot(Math.max(c, innerWidth - c), Math.max(i, innerHeight - i)),
+                a = document.createElement("div");
+            a.className = "tm-ring", Object.assign(a.style, {
+                width: 2 * d + "px",
+                height: 2 * d + "px",
+                left: c - d + "px",
+                top: i - d + "px"
+            }), document.body.appendChild(a);
+            const y = window.scrollY || document.documentElement.scrollTop || 0,
+                g = document.startViewTransition(() => {
+                    e = !0, H.click();
+                    try {
+                        window.__lenis ? window.__lenis.scrollTo(y, {
+                            immediate: !0
+                        }) : window.scrollTo(0, y)
+                    } catch {
+                        window.scrollTo(0, y)
+                    }
+                    e = !1
+                }),
+                L = () => {
+                    try {
+                        window.__lenis ? window.__lenis.scrollTo(y, {
+                            immediate: !0
+                        }) : window.scrollTo(0, y)
+                    } catch {
+                        window.scrollTo(0, y)
+                    }
+                },
+                z = {
+                    duration: 1e3,
+                    easing: "cubic-bezier(.65,0,.2,1)"
+                };
+            a.animate([{
+                scale: 0,
+                opacity: 1
+            }, {
+                scale: 1,
+                opacity: .9,
+                offset: .8
+            }, {
+                scale: 1,
+                opacity: 0
+            }], {
+                ...z,
+                fill: "forwards"
+            }).finished.then(() => a.remove(), () => a.remove()), g.ready.then(() => {
+                L(), document.documentElement.animate({
+                    clipPath: [`circle(0px at ${c}px ${i}px)`, `circle(${d}px at ${c}px ${i}px)`]
+                }, {
+                    ...z,
+                    pseudoElement: "::view-transition-new(root)"
+                }).catch(() => {})
+            }).catch(() => {}), g.finished.then(L).catch(L)
+        }, !0)
+    }
+    const f = document.createElement("div");
+    f.className = "tm-progress", document.body.appendChild(f);
+    const S = p("#scrollOrbit");
+    let $ = null;
+    S && (S.insertAdjacentHTML("beforeend", '<svg class="tm-gauge" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="tmGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b35ff"/><stop offset="1" stop-color="#16d8ff"/></linearGradient></defs><circle class="bg" cx="20" cy="20" r="18.5"/><circle class="fg" cx="20" cy="20" r="18.5" pathLength="100"/></svg>'), $ = p(".fg", S));
+    const T = p("#nav");
+    let m = [],
+        s = null,
+        o = null;
+    if (T) {
+        m = A("a", T), o = document.createElement("i"), o.className = "tm-pill", o.setAttribute("aria-hidden", "true"), T.prepend(o);
+        const e = i => {
+                if (!i || innerWidth <= 900) {
+                    o.style.opacity = 0;
+                    return
+                }
+                o.style.opacity = 1, o.style.width = i.offsetWidth + 22 + "px", o.style.height = i.offsetHeight + 12 + "px", o.style.transform = `translate(${i.offsetLeft-11}px,${i.offsetTop-6}px)`
+            },
+            r = m.map(i => p(i.getAttribute("href"))),
+            t = () => {
+                if (window.__langScrollLock) return;
+                let i = 0;
+                r.forEach((a, y) => {
+                    a && (a.id === "home" && a.tagName === "MAIN" || a.getBoundingClientRect().top <= innerHeight * .38 && (i = y))
+                }), scrollY < 80 && (i = 0);
+                const d = p(".social-strip");
+                if (d && d.getBoundingClientRect().top <= innerHeight * .45 && (i = m.length - 1), innerHeight + scrollY >= document.documentElement.scrollHeight - 48) {
+                    const a = p("#contact");
+                    a && a.getBoundingClientRect().top < innerHeight * .75 && (i = m.length - 1)
+                }
+                m[i] !== s && (s = m[i], m.forEach(a => a.classList.toggle("tm-on", a === s)), e(s))
+            };
+        m.forEach(i => i.addEventListener("pointerenter", () => e(i))), T.addEventListener("pointerleave", () => e(s));
+        const c = () => e(s);
+        addEventListener("resize", c), new MutationObserver(() => setTimeout(c, 60)).observe(document.documentElement, {
+            attributes: !0,
+            attributeFilter: ["lang"]
+        }), document.fonts?.ready.then(c), addEventListener("load", () => {
+            t(), c()
+        }), window.__tmSpy = t
+    }
+    let h = !1;
+    const E = () => {
+        h || (h = !0, requestAnimationFrame(() => {
+            h = !1;
+            const e = document.documentElement.scrollHeight - innerHeight,
+                r = e > 0 ? Math.min(1, Math.max(0, scrollY / e)) : 0;
+            f.style.transform = `scaleX(${r})`, $ && ($.style.strokeDashoffset = 100 - r * 100), window.__tmSpy && window.__tmSpy()
+        }))
+    };
+    addEventListener("scroll", E, {
+        passive: !0
+    }), E();
+    const l = ".section-kicker,.cr-count,.cr-more,.gallery-card,.social-links a,.contact p,.contact-btn,.ba-copy .btn";
+    if ("IntersectionObserver" in window) {
+        const e = A(l).filter(t => !t.closest(".section-heading-scroll") && !t.closest(".hero") && !t.closest("#about") && !t.matches("#creation .cr-head .section-kicker"));
+        e.forEach(t => t.classList.add("tm-st")), e.forEach(t => {
+            t.parentElement.closest(".tm-st") && t.classList.remove("tm-st")
+        });
+        const r = new IntersectionObserver(t => {
+            t.filter(i => i.isIntersecting).sort((i, d) => i.boundingClientRect.top - d.boundingClientRect.top || i.boundingClientRect.left - d.boundingClientRect.left).forEach((i, d) => {
+                const a = i.target;
+                r.unobserve(a), a.style.animationDelay = d * 90 + "ms", a.classList.add("tm-in"), a.addEventListener("animationend", () => {
+                    a.classList.remove("tm-st", "tm-in"), a.style.animationDelay = ""
+                }, {
+                    once: !0
+                })
+            })
+        }, {
+            threshold: .18,
+            rootMargin: "0px 0px -6% 0px"
+        });
+        A(".tm-st").forEach(t => r.observe(t)), setTimeout(() => A(".tm-st:not(.tm-in)").forEach(t => {
+            t.getBoundingClientRect().top < innerHeight && t.classList.remove("tm-st")
+        }), 6e3)
+    }
+    if (x) {
+        A(".service-grid article,.gallery-card,.ba-card").forEach(t => {
+            getComputedStyle(t).position === "static" && (t.style.position = "relative");
+            const c = document.createElement("i");
+            c.className = "tm-spot", c.setAttribute("aria-hidden", "true"), t.appendChild(c)
+        });
+        let r = null;
+        document.addEventListener("pointermove", t => {
+            const c = t.target.closest?.(".service-grid article,.gallery-card,.ba-card");
+            c && (r || (r = requestAnimationFrame(() => {
+                r = null;
+                const i = c.getBoundingClientRect();
+                c.style.setProperty("--mx", t.clientX - i.left + "px"), c.style.setProperty("--my", t.clientY - i.top + "px")
+            })))
+        }, {
+            passive: !0
+        })
+    }
+    if (x) {
+        const e = document.createElement("div");
+        e.className = "tm-tip", e.setAttribute("role", "tooltip"), document.body.appendChild(e);
+        const r = ".lang,.menu,.scroll-orbit,.music-mini,.core,.arrow,.ba-thumb,.social-links a,.mini-wa,.wheel-tick,.wheel-arrow";
+        let t = 0,
+            c = 0,
+            i = 0,
+            d = 0,
+            a = 0,
+            y = 0,
+            g = null;
+        const L = () => {
+                t += (i - t) * .2, c += (d - c) * .2, e.style.transform = `translate(${Math.max(8,Math.min(t+16,document.documentElement.clientWidth-e.offsetWidth-10))}px,${Math.min(c+20,innerHeight-e.offsetHeight-8)}px)`, a = Math.abs(i - t) + Math.abs(d - c) > .3 || g ? requestAnimationFrame(L) : 0
+            },
+            z = M => (M.dataset.tip || M.getAttribute("aria-label") || M.getAttribute("title") || M.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+        document.addEventListener("pointermove", M => {
+            i = M.clientX, d = M.clientY;
+            const N = M.target.closest?.(r);
+            N !== g && (g = N, clearTimeout(y), e.classList.remove("on"), N && (y = setTimeout(() => {
+                const G = z(N);
+                G && (e.textContent = G, t = i, c = d, e.classList.add("on"))
+            }, 380))), g && !a && (a = requestAnimationFrame(L))
+        }, {
+            passive: !0
+        }), document.addEventListener("pointerdown", () => {
+            clearTimeout(y), e.classList.remove("on")
+        })
+    }
+    document.addEventListener("pointerdown", e => {
+        const r = e.target.closest?.(".btn,.contact-btn,.lang,.menu,.mini-wa,.ba-thumb,.arrow,.social-links a,.scroll-orbit,.enter-gate-btn,.core,.music-mini,.wheel-arrow,.wheel-tick");
+        !r || !r.animate || r.animate([{
+            scale: 1
+        }, {
+            scale: .94,
+            offset: .3
+        }, {
+            scale: 1.035,
+            offset: .68
+        }, {
+            scale: 1
+        }], {
+            duration: 440,
+            easing: _
+        })
+    }, {
+        passive: !0
+    })
+})(), (() => {
+    "use strict";
+    const p = (l, e = document) => e.querySelector(l),
+        A = (l, e = document) => [...e.querySelectorAll(l)],
+        _ = "cubic-bezier(.16,1,.3,1)",
+        x = matchMedia("(hover:hover) and (pointer:fine)").matches,
+        H = ".section-title h2,.cr-head h2,.contact h2,.social-strip h2,.ba-copy h2",
+        f = l => {
+            const e = document.createTreeWalker(l, NodeFilter.SHOW_TEXT),
+                r = [];
+            let t = 0;
+            for (; e.nextNode();) r.push(e.currentNode);
+            return r.forEach(c => {
+                const i = document.createDocumentFragment();
+                c.nodeValue.split(/(\s+)/).forEach(d => {
+                    if (!d) return;
+                    if (/^\s+$/.test(d)) {
+                        i.append(d);
+                        return
+                    }
+                    const a = document.createElement("span");
+                    a.className = "tm-w", a.textContent = d, a.style.setProperty("--wi", t++), i.append(a)
+                }), c.replaceWith(i)
+            }), t
+        };
+    if ("IntersectionObserver" in window) {
+        const l = A(H).filter(t => !t.closest(".hero,#about,#services,#work,#beforeafter,#creation .cr-head"));
+        l.forEach(t => t.classList.add("tm-hd"));
+        const e = new IntersectionObserver(t => t.forEach(c => {
+            if (!c.isIntersecting) return;
+            const i = c.target;
+            e.unobserve(i);
+            const d = f(i);
+            i.classList.remove("tm-hd"), setTimeout(() => A(".tm-w", i).forEach(a => a.replaceWith(a.textContent)), 1100 + d * 70)
+        }), {
+            threshold: .3
+        });
+        l.forEach(t => e.observe(t)), setTimeout(() => A(".tm-hd").forEach(t => {
+            t.getBoundingClientRect().top < innerHeight && t.classList.remove("tm-hd")
+        }), 7e3);
+        const r = new IntersectionObserver(t => t.forEach(c => {
+            if (!c.isIntersecting) return;
+            const i = c.target;
+            r.unobserve(i);
+            const d = i.firstChild,
+                a = d && d.nodeType === 3 && /^(\d\d)([\s\S]*)$/.exec(d.nodeValue);
+            if (!a) return;
+            const y = +a[1],
+                g = performance.now(),
+                L = z => {
+                    const M = Math.min(1, (z - g) / 900),
+                        N = Math.round(y * (1 - Math.pow(1 - M, 3)));
+                    i.firstChild === d && (d.nodeValue = String(N).padStart(2, "0") + a[2]), M < 1 && requestAnimationFrame(L)
+                };
+            requestAnimationFrame(L)
+        }), {
+            threshold: .8
+        });
+        A(".section-kicker").filter(t => !t.closest("#about") && !t.matches("#creation .cr-head .section-kicker")).forEach(t => r.observe(t))
+    }
+    const S = p("#mediaLightbox"),
+        $ = p(".lightbox-stage");
+    if (S && $) {
+        let l = innerWidth / 2,
+            e = innerHeight / 2,
+            r = !1;
+        document.addEventListener("pointerdown", t => {
+            t.target.closest?.(".media-open,.cr-wall") && (l = t.clientX, e = t.clientY)
+        }, !0), new MutationObserver(() => {
+            const t = S.classList.contains("open");
+            if (t && !r) {
+                r = !0;
+                const c = Math.hypot(Math.max(l, innerWidth - l), Math.max(e, innerHeight - e));
+                S.animate({
+                    clipPath: [`circle(0px at ${l}px ${e}px)`, `circle(${c}px at ${l}px ${e}px)`]
+                }, {
+                    duration: 780,
+                    easing: "cubic-bezier(.65,0,.2,1)"
+                }), $.animate({
+                    scale: [.86, 1],
+                    opacity: [0, 1],
+                    filter: ["blur(14px)", "blur(0px)"]
+                }, {
+                    duration: 950,
+                    delay: 140,
+                    easing: _,
+                    fill: "backwards"
+                })
+            } else !t && r && (r = !1, l = innerWidth / 2, e = innerHeight / 2)
+        }).observe(S, {
+            attributes: !0,
+            attributeFilter: ["class"]
+        })
+    }
+    const T = (l, e, r) => {
+            if (!l || !e) return;
+            let t = 0,
+                c = 0,
+                i = 0,
+                d = 0,
+                a = 0;
+            const y = () => {
+                i += (t - i) * .12, d += (c - d) * .12;
+                const g = Math.hypot(i, d);
+                l.style.rotate = g > .001 ? `${-d} ${i} 0 ${g*r}deg` : "", a = g > .002 || Math.abs(t) + Math.abs(c) > .002 ? requestAnimationFrame(y) : 0
+            };
+            e.addEventListener("pointermove", g => {
+                const L = e.getBoundingClientRect();
+                t = ((g.clientX - L.left) / L.width - .5) * 2, c = ((g.clientY - L.top) / L.height - .5) * 2, a || (a = requestAnimationFrame(y))
+            }, {
+                passive: !0
+            }), e.addEventListener("pointerleave", () => {
+                t = c = 0, a || (a = requestAnimationFrame(y))
+            })
+        },
+        m = l => {
+            if (!l) return;
+            let e = 0,
+                r = 0,
+                t = 0,
+                c = 0,
+                i = 0,
+                d = !1;
+            const a = () => {
+                t += (e - t) * .1, c += (r - c) * .1, d || Math.abs(t) + Math.abs(c) > .004 ? (l.style.transform = `perspective(1000px) rotateX(${(-c*5).toFixed(2)}deg) rotateY(${(t*7).toFixed(2)}deg)`, i = requestAnimationFrame(a)) : (l.style.transform = "", l.style.transition = "", l.style.willChange = "", i = 0)
+            };
+            l.addEventListener("pointerenter", () => {
+                d = !0, l.style.transition = "none", l.style.willChange = "transform", i || (i = requestAnimationFrame(a))
+            }), l.addEventListener("pointermove", y => {
+                const g = l.getBoundingClientRect();
+                e = ((y.clientX - g.left) / g.width - .5) * 2, r = ((y.clientY - g.top) / g.height - .5) * 2
+            }, {
+                passive: !0
+            }), l.addEventListener("pointerleave", () => {
+                d = !1, e = r = 0
+            })
+        };
+    if (x) {
+        m(p(".cert"));
+        const l = p(".about-photo img"),
+            e = p("#about");
+        if (l && e) {
+            let r = 0,
+                t = 0,
+                c = 0,
+                i = 0,
+                d = 0;
+            const a = () => {
+                c += (r - c) * .08, i += (t - i) * .08, l.style.translate = `${(c*-9).toFixed(2)}px ${(i*-6).toFixed(2)}px`, d = Math.abs(r - c) + Math.abs(t - i) > .002 ? requestAnimationFrame(a) : 0
+            };
+            e.addEventListener("pointermove", y => {
+                const g = e.getBoundingClientRect();
+                r = ((y.clientX - g.left) / g.width - .5) * 2, t = ((y.clientY - g.top) / g.height - .5) * 2, d || (d = requestAnimationFrame(a))
+            }, {
+                passive: !0
+            }), e.addEventListener("pointerleave", () => {
+                r = t = 0, d || (d = requestAnimationFrame(a))
+            })
+        }
+    }
+    const s = p("#tmOrb"),
+        o = p("#tmMini");
+    if (s) {
+        const l = (i, d) => {
+                const a = document.createElement("i");
+                if (a.className = "tm-rip", d) {
+                    const g = i.getBoundingClientRect(),
+                        L = d.getBoundingClientRect();
+                    Object.assign(a.style, {
+                        inset: "auto",
+                        left: L.left - g.left + "px",
+                        top: L.top - g.top + "px",
+                        width: L.width + "px",
+                        height: L.height + "px"
+                    })
+                }
+                i.appendChild(a);
+                const y = () => a.remove();
+                a.animate([{
+                    scale: 1,
+                    opacity: .6
+                }, {
+                    scale: 1.85,
+                    opacity: 0
+                }], {
+                    duration: 2400,
+                    easing: "cubic-bezier(.2,.7,.3,1)"
+                }).finished.then(y, y)
+            },
+            e = s.closest(".hero-visual") || s.parentElement;
+        let r = 0;
+        const t = () => l(e, s),
+            c = () => {
+                const i = s.getAttribute("aria-pressed") === "true";
+                document.body.classList.toggle("tm-playing", i), clearInterval(r), i && (t(), r = setInterval(t, 1200))
+            };
+        new MutationObserver(c).observe(s, {
+            attributes: !0,
+            attributeFilter: ["aria-pressed"]
+        })
+    }
+    const h = p(".hero-visual"),
+        E = p(".hero");
+    if (h && E && x) {
+        const l = A(".floating-tag,.neon-star,.core", h).map((a, y) => ({
+            el: a,
+            d: a.classList.contains("core") ? 8 : 12 + y % 4 * 8
+        }));
+        let e = 0,
+            r = 0,
+            t = 0,
+            c = 0,
+            i = 0;
+        const d = () => {
+            t += (e - t) * .08, c += (r - c) * .08, l.forEach(a => {
+                a.el.style.translate = `${(t*a.d).toFixed(2)}px ${(c*a.d).toFixed(2)}px`
+            }), i = Math.abs(e - t) + Math.abs(r - c) > .002 ? requestAnimationFrame(d) : 0
+        };
+        E.addEventListener("pointermove", a => {
+            e = (a.clientX / innerWidth - .5) * 2, r = (a.clientY / innerHeight - .5) * 2, i || (i = requestAnimationFrame(d))
+        }, {
+            passive: !0
+        })
+    }
+})(), (() => {
+    "use strict";
+    const p = document.querySelector("#services .service-grid");
+    if (!p) return;
+    const A = [...p.querySelectorAll(":scope > article")];
+    if (A.length < 3) return;
+    const _ = "cubic-bezier(.16,1,.3,1)",
+        x = "cubic-bezier(.34,1.56,.64,1)",
+        H = matchMedia("(hover:hover) and (pointer:fine)").matches,
+        f = (s, o) => s.querySelector(o),
+        S = document.createElement("i");
+    S.className = "tm-halo", S.setAttribute("aria-hidden", "true"), p.prepend(S), A.forEach(s => {
+        const o = document.createElement("i");
+        o.className = "tm-glint", o.setAttribute("aria-hidden", "true"), s.appendChild(o)
+    });
+    const $ = s => {
+            const o = s.firstChild;
+            if (!o || o.nodeType !== 3) return;
+            const h = o.nodeValue,
+                E = performance.now();
+            s.classList.remove("tm-lit");
+            const l = e => {
+                const r = Math.min(1, (e - E) / 700);
+                s.firstChild === o && (o.nodeValue = r < 1 ? h.replace(/\d/g, () => Math.floor(Math.random() * 10)) : h), r < 1 ? requestAnimationFrame(l) : s.closest("article")?.classList.contains("is-active") && s.classList.add("tm-lit")
+            };
+            requestAnimationFrame(l)
+        },
+        T = s => {
+            const o = f(s, ":scope > span"),
+                h = f(s, "small"),
+                E = f(s, "h3"),
+                l = f(s, "p"),
+                e = f(s, ".tm-glint");
+            o?.animate([{
+                scale: .55,
+                rotate: "-28deg",
+                opacity: .4
+            }, {
+                scale: 1.2,
+                rotate: "7deg",
+                opacity: 1,
+                offset: .6
+            }, {
+                scale: 1,
+                rotate: "0deg",
+                opacity: 1
+            }], {
+                duration: 950,
+                easing: x
+            }), E?.animate({
+                translate: ["0 16px", "0 0"],
+                opacity: [0, 1],
+                filter: ["blur(9px)", "blur(0px)"]
+            }, {
+                duration: 780,
+                delay: 140,
+                easing: _,
+                fill: "backwards"
+            }), l?.animate({
+                filter: ["blur(7px)", "blur(0px)"]
+            }, {
+                duration: 780,
+                delay: 260,
+                easing: _,
+                fill: "backwards"
+            }), h && $(h), e && (e.classList.remove("go"), e.offsetWidth, e.classList.add("go"));
+            const r = A.indexOf(s);
+            p.style.setProperty("--tmh", (272 - r / (A.length - 1) * 86).toFixed(1))
+        };
+    if (A.forEach(s => {
+            let o = s.classList.contains("is-active");
+            new MutationObserver(() => {
+                const h = s.classList.contains("is-active");
+                h && !o && T(s), !h && o && f(s, "small")?.classList.remove("tm-lit"), o = h
+            }).observe(s, {
+                attributes: !0,
+                attributeFilter: ["class"]
+            })
+        }), "IntersectionObserver" in window) {
+        const s = new IntersectionObserver(o => {
+            if (o[0].isIntersecting) {
+                s.disconnect();
+                const h = A.find(l => l.classList.contains("is-active")),
+                    E = h && f(h, "small");
+                E && setTimeout(() => $(E), 700)
+            }
+        }, {
+            threshold: .4
+        });
+        s.observe(p)
+    }
+    H && (p.addEventListener("pointermove", s => {
+        const o = s.target.closest?.("article.is-active");
+        if (!o) return;
+        const h = o.getBoundingClientRect();
+        o.style.setProperty("--px", (((s.clientX - h.left) / h.width - .5) * 2).toFixed(3)), o.style.setProperty("--py", (((s.clientY - h.top) / h.height - .5) * 2).toFixed(3))
+    }, {
+        passive: !0
+    }), p.addEventListener("pointerleave", () => A.forEach(s => {
+        s.style.setProperty("--px", 0), s.style.setProperty("--py", 0)
+    })));
+    const m = p.querySelector(".wheel-rail");
+    if (m) {
+        const s = [...m.querySelectorAll(".wheel-tick")],
+            o = () => s.forEach((h, E) => {
+                const l = A[E] && f(A[E], "h3");
+                l && (h.dataset.tip = l.textContent.trim())
+            });
+        o(), new MutationObserver(() => setTimeout(o, 80)).observe(document.documentElement, {
+            attributes: !0,
+            attributeFilter: ["lang"]
+        }), H && (m.addEventListener("pointermove", h => s.forEach(E => {
+            const l = E.getBoundingClientRect(),
+                e = Math.abs(h.clientY - (l.top + l.height / 2)),
+                r = Math.exp(-(e * e) / 1152);
+            E.style.scale = `${(1+r*.7).toFixed(3)} ${(1+r*1.3).toFixed(3)}`
+        }), {
+            passive: !0
+        }), m.addEventListener("pointerleave", () => s.forEach(h => {
+            h.style.scale = ""
+        })))
+    }
+})(), (() => {
+    "use strict";
+    const p = (m, s = document) => s.querySelector(m),
+        A = matchMedia("(hover:hover) and (pointer:fine)").matches,
+        _ = /^https?:$/.test(location.protocol),
+        x = p("#tmMini");
+    if (x) {
+        let m = 0,
+            s = 0,
+            o = 0,
+            h = 0,
+            E = 0,
+            l = 0,
+            e = 0,
+            r = 0,
+            t = 0,
+            c = 0,
+            i = 0,
+            d = 0,
+            a = 0,
+            y = !1,
+            g = !1,
+            L = 0;
+        const z = () => {
+                x.style.setProperty("--mx", m.toFixed(1) + "px"), x.style.setProperty("--my", s.toFixed(1) + "px")
+            },
+            M = (v, R, V) => Math.min(V, Math.max(R, v)),
+            N = () => {
+                const v = x.getBoundingClientRect(),
+                    R = v.left - m,
+                    V = v.top - s,
+                    I = 12,
+                    K = document.documentElement.clientWidth;
+                return {
+                    x0: 20 - R,
+                    x1: K - 20 - v.width - R,
+                    y0: 84 - V,
+                    y1: innerHeight - I - v.height - V
+                }
+            },
+            G = () => {
+                m += (o - m) * .14, s += (h - s) * .14, z(), Math.abs(o - m) + Math.abs(h - s) > .4 ? L = requestAnimationFrame(G) : (m = o, s = h, z(), L = 0)
+            };
+        x.addEventListener("pointerdown", v => {
+            if (!(v.button > 0)) {
+                y = !0, g = !1, e = i = v.clientX, r = d = v.clientY, t = m, c = s, a = performance.now(), E = l = 0, cancelAnimationFrame(L), L = 0;
+                try {
+                    x.setPointerCapture(v.pointerId)
+                } catch {}
+            }
+        }), x.addEventListener("pointermove", v => {
+            if (!y) return;
+            const R = v.clientX - e,
+                V = v.clientY - r;
+            if (!g && Math.hypot(R, V) > 6 && (g = !0, x.classList.add("is-dragging")), !g) return;
+            const I = N();
+            m = M(t + R, I.x0, I.x1), s = M(c + V, I.y0, I.y1), z();
+            const Z = performance.now(),
+                nt = Math.max(1, Z - a);
+            E = E * .6 + (v.clientX - i) / nt * .4, l = l * .6 + (v.clientY - d) / nt * .4, i = v.clientX, d = v.clientY, a = Z
+        });
+        const et = () => {
+            if (!y || (y = !1, x.classList.remove("is-dragging"), !g)) return;
+            const v = N();
+            o = m + E * 260 > (v.x0 + v.x1) / 2 ? v.x1 : v.x0, h = M(s + l * 260, v.y0, v.y1), L = requestAnimationFrame(G)
+        };
+        x.addEventListener("pointerup", et), x.addEventListener("pointercancel", et), x.addEventListener("click", v => {
+            g && (v.preventDefault(), v.stopImmediatePropagation(), g = !1)
+        }, !0), addEventListener("resize", () => {
+            const v = N();
+            o = M(m, v.x0, v.x1), h = M(s, v.y0, v.y1), L || (L = requestAnimationFrame(G))
+        })
+    }
+    const H = p("#toastHost");
+    H && new MutationObserver(m => m.forEach(s => s.addedNodes.forEach(o => {
+        o.nodeType === 1 && o.classList.contains("toast") && o.style.setProperty("--tm-dur", o.classList.contains("toast-success") ? "2600ms" : o.classList.contains("toast-welcome") ? "3800ms" : "3400ms")
+    }))).observe(H, {
+        childList: !0
+    });
+    const f = p("#enterGate"),
+        S = p("#enterGateBtn"),
+        $ = f && p(".enter-gate-logo-wrap", f),
+        T = f && p(".enter-gate-logo", f);
+    if (f && S && $ && T) {
+        const m = document.createElement("i");
+        if (m.className = "tm-gate-halo", m.setAttribute("aria-hidden", "true"), S.prepend(m), _) {
+            const o = document.createElement("i");
+            o.className = "tm-gate-sheen", o.setAttribute("aria-hidden", "true");
+            const h = `url("${T.currentSrc||T.src}")`;
+            o.style.webkitMaskImage = h, o.style.maskImage = h, $.appendChild(o)
+        }
+        A && f.addEventListener("pointermove", o => {
+            $.style.transform = `perspective(800px) rotateY(${((o.clientX/innerWidth-.5)*18).toFixed(2)}deg) rotateX(${((o.clientY/innerHeight-.5)*-14).toFixed(2)}deg)`
+        }, {
+            passive: !0
+        });
+        const s = o => {
+            if (f.classList.contains("tm-gate-go")) return;
+            f.classList.add("tm-gate-go");
+            const h = o.clientX ?? innerWidth / 2,
+                E = o.clientY ?? innerHeight / 2,
+                l = Math.hypot(Math.max(h, innerWidth - h), Math.max(E, innerHeight - E)),
+                e = document.createElement("div");
+            e.className = "tm-ring", Object.assign(e.style, {
+                width: 2 * l + "px",
+                height: 2 * l + "px",
+                left: h - l + "px",
+                top: E - l + "px"
+            }), document.body.appendChild(e);
+            const r = () => e.remove();
+            e.animate([{
+                scale: 0,
+                opacity: .9
+            }, {
+                scale: 1,
+                opacity: 0
+            }], {
+                duration: 1100,
+                easing: "cubic-bezier(.2,.7,.2,1)"
+            }).finished.then(r, r)
+        };
+        S.addEventListener("click", s, !0), f.addEventListener("keydown", o => {
+            (o.key === "Enter" || o.key === " ") && s({})
+        }, !0)
+    }
+})(), (() => {
+    "use strict";
+    const p = ($, T = document) => T.querySelector($),
+        A = ($, T = document) => [...T.querySelectorAll($)],
+        _ = () => document.documentElement.lang === "ar",
+        x = p(".ba-copy"),
+        H = x && p(".ba-chips", x),
+        f = x && x.querySelector(":scope > a.btn"),
+        S = p(".ba-stage");
+    if (x && H) {
+        let rt = function() {
+            const n = parseFloat(S ? S.style.getPropertyValue("--p") : "50"),
+                u = Math.min(1, Math.max(0, 1 - (isNaN(n) ? 50 : n) / 100));
+            N.forEach((w, b) => {
+                const k = b === N.length - 1,
+                    F = (G - b) / (G + 1) * .95;
+                w.classList.toggle("on", k || u >= F)
+            })
+        };
+        const $ = (n, u) => `data-en="${n}" data-ar="${u}"`,
+            T = (n, u) => _() ? u : n;
+        f && (f.setAttribute("data-ar", "\u0647\u0644 \u0644\u062F\u064A\u0643 \u0635\u0648\u0631\u0629 \u062A\u062D\u062A\u0627\u062C \u0625\u0644\u0649 \u0644\u0645\u0633\u0629\u061F \u2196"), _() && (f.innerHTML = f.getAttribute("data-ar")));
+        const m = 160,
+            s = 200,
+            o = n => {
+                const u = document.createElement("canvas");
+                u.width = m, u.height = s;
+                const w = u.getContext("2d", {
+                    willReadFrequently: !0
+                });
+                return w.drawImage(n, 0, 0, m, s), w.getImageData(0, 0, m, s).data
+            },
+            h = n => {
+                const u = m * s,
+                    w = new Uint8Array(u);
+                let b = 0;
+                for (let k = 0; k < u; k++) {
+                    const F = n[k * 4],
+                        O = n[k * 4 + 1],
+                        B = n[k * 4 + 2],
+                        D = .299 * F + .587 * O + .114 * B,
+                        P = 128 - .168736 * F - .331264 * O + .5 * B,
+                        W = 128 + .5 * F - .418688 * O - .081312 * B;
+                    D > 40 && P > 77 && P < 127 && W > 133 && W < 173 && (w[k] = 1, b++)
+                }
+                return {
+                    k: w,
+                    f: b / u
+                }
+            },
+            E = (n, u) => {
+                const w = m * s,
+                    b = new Float32Array(w);
+                let k = 0,
+                    F = 0,
+                    O = 0;
+                for (let q = 0; q < w; q++) {
+                    const Y = n[q * 4] / 255,
+                        X = n[q * 4 + 1] / 255,
+                        j = n[q * 4 + 2] / 255,
+                        U = .299 * Y + .587 * X + .114 * j;
+                    b[q] = U, k += U;
+                    const J = Math.max(Y, X, j),
+                        ct = Math.min(Y, X, j);
+                    F += J ? (J - ct) / J : 0, U < .2 && O++
+                }
+                const B = k / w;
+                let D = 0;
+                for (let q = 0; q < w; q++) {
+                    const Y = b[q] - B;
+                    D += Y * Y
+                }
+                let P = 0,
+                    W = 0,
+                    Q = 0;
+                for (let q = 0; q < s - 1; q++)
+                    for (let Y = 0; Y < m - 1; Y++) {
+                        const X = q * m + Y,
+                            j = Math.abs(b[X + 1] - b[X]) + Math.abs(b[X + m] - b[X]);
+                        P += j, u[X] && (W += j, Q++)
+                    }
+                return {
+                    m: B,
+                    sd: Math.sqrt(D / w),
+                    sat: F / w,
+                    dark: O / w,
+                    sharp: P / ((m - 1) * (s - 1)),
+                    skin: Q ? W / Q : 0
+                }
+            },
+            l = (n, u) => {
+                const w = o(n),
+                    b = o(u),
+                    k = h(b),
+                    F = E(w, k.k),
+                    O = E(b, k.k);
+                let B = 0;
+                for (let C = 0; C < m * s; C++) B += (Math.abs(w[C * 4] - b[C * 4]) + Math.abs(w[C * 4 + 1] - b[C * 4 + 1]) + Math.abs(w[C * 4 + 2] - b[C * 4 + 2])) / 765;
+                B /= m * s;
+                const D = (C, K) => Math.max(0, Math.min(1, C / K)),
+                    P = [],
+                    W = O.sat - F.sat,
+                    Q = O.m - F.m,
+                    q = O.sd - F.sd,
+                    Y = O.sharp - F.sharp,
+                    X = F.sat < .12,
+                    j = F.skin > .002 && k.f > .04 ? (F.skin - O.skin) / F.skin : 0;
+                X && W > .06 ? P.push([D(W, .3) + .15, "Colorization", "\u062A\u0644\u0648\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"]) : Math.abs(W) > .04 && P.push([D(Math.abs(W), .25), W > 0 ? "Color grading and vibrance" : "Color correction", W > 0 ? "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629" : "\u062A\u0635\u062D\u064A\u062D \u0627\u0644\u0623\u0644\u0648\u0627\u0646"]), Math.abs(Q) > .035 && P.push([D(Math.abs(Q), .2), Q > 0 ? "Exposure and light recovery" : "Highlight control", Q > 0 ? "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0648\u0627\u0644\u062A\u0639\u0631\u064A\u0636" : "\u0636\u0628\u0637 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0627\u0644\u0632\u0627\u0626\u062F\u0629"]), F.dark - O.dark > .06 && P.push([D(F.dark - O.dark, .3), "Shadow detail recovery", "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0638\u0644\u0627\u0644"]), Math.abs(q) > .025 && P.push([D(Math.abs(q), .12), q > 0 ? "Tone and contrast" : "Tone softening", q > 0 ? "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646" : "\u062A\u0644\u0637\u064A\u0641 \u0627\u0644\u062F\u0631\u062C\u0627\u062A"]), Y > .004 && P.push([D(Y, .03), "Detail sharpening", "\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u062F\u0651\u0629 \u0648\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"]), Y < -.004 && j <= .15 && P.push([D(-Y, .03), "Noise reduction", "\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u0648\u064A\u0634"]), j > .15 && P.push([D(j, .5) + .1, "Skin refinement", "\u0635\u0642\u0644 \u0627\u0644\u0628\u0634\u0631\u0629"]), X && O.sat < .2 && B > .04 && P.push([D(B, .25) + .1, "Damage and scratch repair", "\u0625\u0635\u0644\u0627\u062D \u0627\u0644\u062A\u0644\u0641 \u0648\u0627\u0644\u062E\u062F\u0648\u0634"]), P.sort((C, K) => K[0] - C[0]);
+                const U = P.filter((C, K) => K < 3 || C[0] > .25).slice(0, 5);
+                [
+                    [.2, "Detail refinement", "\u0635\u0642\u0644 \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"],
+                    [.18, "Light balance", "\u0645\u0648\u0627\u0632\u0646\u0629 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"],
+                    [.15, "Final polish", "\u0627\u0644\u0644\u0645\u0633\u0629 \u0627\u0644\u0646\u0647\u0627\u0626\u064A\u0629"]
+                ].forEach(C => {
+                    U.length < 3 && !U.some(K => K[1] === C[1]) && U.push(C)
+                });
+                const J = C => U.some(K => K[1] === C);
+                return {
+                    name: J("Colorization") || J("Damage and scratch repair") ? ["Photo restoration", "\u062A\u0631\u0645\u064A\u0645 \u0627\u0644\u0635\u0648\u0631\u0629"] : J("Skin refinement") ? ["Portrait enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0628\u0648\u0631\u062A\u0631\u064A\u0647"] : J("Exposure and light recovery") || J("Shadow detail recovery") || J("Noise reduction") ? ["Low-light enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"] : ["Photo enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"],
+                    list: U.map(C => [C[1], C[2]]),
+                    w: U.map(C => Math.round(35 + 65 * Math.min(1, C[0]))),
+                    pct: Math.round(Math.max(.12, Math.min(1, B / .3)) * 100)
+                }
+            },
+            e = {
+                1: {
+                    name: ["Low-light enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"],
+                    list: [
+                        ["Exposure and light recovery", "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0648\u0627\u0644\u062A\u0639\u0631\u064A\u0636"],
+                        ["Shadow detail recovery", "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0638\u0644\u0627\u0644"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Detail sharpening", "\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u062F\u0651\u0629 \u0648\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"]
+                    ],
+                    w: [94, 86, 74, 62],
+                    pct: 75
+                },
+                2: {
+                    name: ["Low-light enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"],
+                    list: [
+                        ["Detail sharpening", "\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u062F\u0651\u0629 \u0648\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"],
+                        ["Color grading and vibrance", "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Exposure and light recovery", "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0648\u0627\u0644\u062A\u0639\u0631\u064A\u0636"]
+                    ],
+                    w: [90, 82, 70, 58],
+                    pct: 45
+                },
+                3: {
+                    name: ["Portrait enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0628\u0648\u0631\u062A\u0631\u064A\u0647"],
+                    list: [
+                        ["Skin refinement", "\u0635\u0642\u0644 \u0627\u0644\u0628\u0634\u0631\u0629"],
+                        ["Color grading and vibrance", "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Detail refinement", "\u0635\u0642\u0644 \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"]
+                    ],
+                    w: [92, 84, 72, 60],
+                    pct: 58
+                },
+                4: {
+                    name: ["Photo restoration", "\u062A\u0631\u0645\u064A\u0645 \u0627\u0644\u0635\u0648\u0631\u0629"],
+                    list: [
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Face detail", "\u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0648\u062C\u0647"],
+                        ["Damage and scratch repair", "\u0625\u0635\u0644\u0627\u062D \u0627\u0644\u062A\u0644\u0641 \u0648\u0627\u0644\u062E\u062F\u0648\u0634"],
+                        ["Colorization", "\u062A\u0644\u0648\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"]
+                    ],
+                    w: [93, 85, 73, 55],
+                    pct: 68
+                },
+                5: {
+                    name: ["Photo enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"],
+                    list: [
+                        ["Detail sharpening", "\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u062F\u0651\u0629 \u0648\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Detail refinement", "\u0635\u0642\u0644 \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644"],
+                        ["Light balance", "\u0645\u0648\u0627\u0632\u0646\u0629 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"]
+                    ],
+                    w: [88, 78, 66, 54],
+                    pct: 22
+                },
+                6: {
+                    name: ["Portrait enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0628\u0648\u0631\u062A\u0631\u064A\u0647"],
+                    list: [
+                        ["Color grading and vibrance", "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629"],
+                        ["Skin refinement", "\u0635\u0642\u0644 \u0627\u0644\u0628\u0634\u0631\u0629"],
+                        ["Light and glow", "\u0625\u0636\u0627\u0621\u0629 \u0648\u062A\u0648\u0647\u062C"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"]
+                    ],
+                    w: [91, 83, 71, 59],
+                    pct: 52
+                },
+                7: {
+                    name: ["Low-light enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"],
+                    list: [
+                        ["Exposure and light recovery", "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0648\u0627\u0644\u062A\u0639\u0631\u064A\u0636"],
+                        ["Noise reduction", "\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u0648\u064A\u0634"],
+                        ["Shadow detail recovery", "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0638\u0644\u0627\u0644"],
+                        ["Background clean-up", "\u062A\u0646\u0638\u064A\u0641 \u0627\u0644\u062E\u0644\u0641\u064A\u0629"]
+                    ],
+                    w: [95, 84, 72, 60],
+                    pct: 70
+                },
+                8: {
+                    name: ["Portrait enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0628\u0648\u0631\u062A\u0631\u064A\u0647"],
+                    list: [
+                        ["Skin refinement", "\u0635\u0642\u0644 \u0627\u0644\u0628\u0634\u0631\u0629"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Color grading and vibrance", "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629"],
+                        ["Final polish", "\u0627\u0644\u0644\u0645\u0633\u0629 \u0627\u0644\u0646\u0647\u0627\u0626\u064A\u0629"]
+                    ],
+                    w: [90, 80, 68, 56],
+                    pct: 48
+                }
+            },
+            r = {
+                portrait: {
+                    n: ["Portrait enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0628\u0648\u0631\u062A\u0631\u064A\u0647"],
+                    l: [
+                        ["Color grading and vibrance", "\u062A\u062F\u0631\u0651\u062C \u0627\u0644\u0623\u0644\u0648\u0627\u0646 \u0648\u062A\u0639\u0632\u064A\u0632 \u0627\u0644\u062D\u064A\u0648\u064A\u0629"],
+                        ["Skin refinement", "\u0635\u0642\u0644 \u0627\u0644\u0628\u0634\u0631\u0629"],
+                        ["Light and glow", "\u0625\u0636\u0627\u0621\u0629 \u0648\u062A\u0648\u0647\u062C"],
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"]
+                    ]
+                },
+                night: {
+                    n: ["Low-light enhancement", "\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0625\u0636\u0627\u0621\u0629"],
+                    l: [
+                        ["Exposure and light recovery", "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0648\u0627\u0644\u062A\u0639\u0631\u064A\u0636"],
+                        ["Noise reduction", "\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u0648\u064A\u0634"],
+                        ["Shadow detail recovery", "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0638\u0644\u0627\u0644"],
+                        ["Background clean-up", "\u062A\u0646\u0638\u064A\u0641 \u0627\u0644\u062E\u0644\u0641\u064A\u0629"]
+                    ]
+                },
+                restore: {
+                    n: ["Photo restoration", "\u062A\u0631\u0645\u064A\u0645 \u0627\u0644\u0635\u0648\u0631\u0629"],
+                    l: [
+                        ["Tone and contrast", "\u0627\u0644\u062F\u0631\u062C\u0627\u062A \u0627\u0644\u0644\u0648\u0646\u064A\u0629 \u0648\u0627\u0644\u062A\u0628\u0627\u064A\u0646"],
+                        ["Face detail", "\u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0648\u062C\u0647"],
+                        ["Damage and scratch repair", "\u0625\u0635\u0644\u0627\u062D \u0627\u0644\u062A\u0644\u0641 \u0648\u0627\u0644\u062E\u062F\u0648\u0634"],
+                        ["Colorization", "\u062A\u0644\u0648\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"]
+                    ]
+                }
+            },
+            t = ["portrait", "night", "restore", "restore", "restore", "portrait", "night", "portrait"],
+            c = n => {
+                if (e[n]) return e[n];
+                const u = r[t[(n - 1) % t.length]];
+                return {
+                    name: u.n,
+                    list: u.l,
+                    w: [92, 80, 68, 56],
+                    pct: null
+                }
+            },
+            i = n => {
+                const u = n.dataset.layersEn.split("|"),
+                    w = (n.dataset.layersAr || n.dataset.layersEn).split("|");
+                return {
+                    name: [n.dataset.titleEn || "Edits", n.dataset.titleAr || "\u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A"],
+                    list: u.map((b, k) => [b, w[k] || b]),
+                    w: u.map((b, k) => [92, 80, 68, 58, 50][k] || 50),
+                    pct: n.dataset.intensity ? +n.dataset.intensity : null
+                }
+            },
+            d = ["linear-gradient(135deg,#8b35ff,#16d8ff)", "linear-gradient(135deg,#c4b5fd,#8b35ff)", "linear-gradient(135deg,#16d8ff,#6420b8)", "linear-gradient(135deg,#f0abfc,#7c3aed)", "linear-gradient(135deg,#475569,#1e1b2e)", "linear-gradient(135deg,#334155,#0f172a)"],
+            a = n => +(/ba(\d+)-before/.exec(n.dataset.before || "") || [])[1] || 1,
+            y = () => A(".ba-thumb"),
+            g = p(".ba-img-before"),
+            L = p(".ba-img-after"),
+            z = (n, u) => new Promise(w => {
+                let b = 0;
+                const k = () => {
+                    const F = /ba(\d+)-/.exec(n && (n.currentSrc || n.src) || "");
+                    if (F && +F[1] === u && n.complete && n.naturalWidth > 0) return w(n);
+                    if (++b > 150) return w(null);
+                    setTimeout(k, 100)
+                };
+                k()
+            }),
+            M = document.createElement("div");
+        M.className = "tm-layers", M.setAttribute("role", "group"), M.setAttribute("aria-label", "Layers");
+        let N = [],
+            G = 3,
+            et = -1,
+            v = 0,
+            R = null;
+        const V = {},
+            I = {},
+            Z = n => {
+                const u = p(".tm-pct", M);
+                u && (u.style.display = R == null ? "none" : "", u.textContent = (_() ? "\u0634\u062F\u0651\u0629 \u0627\u0644\u062A\u0639\u062F\u064A\u0644 " : "EDIT ") + n + "%")
+            },
+            nt = () => {
+                if (R == null) return Z(0);
+                const n = performance.now(),
+                    u = R,
+                    w = b => {
+                        const k = Math.min(1, (b - n) / 800);
+                        Z(Math.round(u * (1 - Math.pow(1 - k, 3)))), k < 1 && requestAnimationFrame(w)
+                    };
+                requestAnimationFrame(w)
+            },
+            at = n => `<div class="tm-layers-h"><span ${$("LAYERS","\u0627\u0644\u0637\u0628\u0642\u0627\u062A")}>${T("LAYERS","\u0627\u0644\u0637\u0628\u0642\u0627\u062A")}</span>${n?`<b ${$(n[0],n[1])}>${T(n[0],n[1])}</b>`:"<b></b>"}<em class="tm-pct"></em></div>`,
+            lt = () => {
+                M.innerHTML = at(null) + [0, 1, 2, 3].map(n => `<div class="tm-layer sk" style="--i:${n}"><i class="tm-eye"></i><i class="tm-th"></i><span class="tm-ln"></span><span class="tm-op"><i></i></span></div>`).join(""), N = [], R = null, Z(0)
+            },
+            dt = n => {
+                const u = n.list.slice(0, 4);
+                G = u.length, R = n.pct, M.innerHTML = at(n.name) + u.map((w, b) => `<div class="tm-layer" style="--i:${b};--g:${d[b%d.length]};--w:${n.w&&n.w[b]||100}%"><i class="tm-eye"></i><i class="tm-th"></i><span class="tm-ln" ${$(w[0],w[1])}>${T(w[0],w[1])}</span><span class="tm-op"><i></i></span></div>`).join(""), N = A(".tm-layer", M), nt(), rt()
+            },
+            it = async (n, u) => {
+                if (n === et && (!u || I[n])) return;
+                et = n;
+                const w = ++v;
+                lt();
+                let b = V[n];
+                if (!b) {
+                    const k = y().find(F => a(F) === n);
+                    k && k.dataset.layersEn ? (b = i(k), I[n] = !0) : e[n] ? (b = e[n], I[n] = !0) : (b = c(n), I[n] = !0), b && I[n] && (V[n] = b)
+                }
+                w === v && dt(b)
+            };
+        H.after(M), it(1), [g, L].forEach(n => n && n.addEventListener("load", () => {
+            const u = /ba(\d+)-/.exec(n.currentSrc || n.src || "");
+            u && !I[+u[1]] && it(+u[1], !0)
+        }));
+        let st = 0;
+        const mt = () => {
+            st || (st = requestAnimationFrame(() => {
+                st = 0, rt()
+            }))
+        };
+        S && new MutationObserver(mt).observe(S, {
+            attributes: !0,
+            attributeFilter: ["style"]
+        });
+        const ot = p(".ba-thumbs");
+        ot && new MutationObserver(() => {
+            const n = p(".ba-thumb.is-active");
+            n && it(a(n))
+        }).observe(ot, {
+            attributes: !0,
+            attributeFilter: ["class"],
+            subtree: !0
+        }), new MutationObserver(() => Z(R ?? 0)).observe(document.documentElement, {
+            attributes: !0,
+            attributeFilter: ["lang"]
+        });
+        const ht = [
+                ["Send your photo", "\u0623\u0631\u0633\u0644 \u0635\u0648\u0631\u062A\u0643", "Share it on WhatsApp with a short note.", "\u0623\u0631\u0633\u0644\u0647\u0627 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628 \u0645\u0639 \u0645\u0644\u0627\u062D\u0638\u0629 \u0645\u0648\u062C\u0632\u0629."],
+                ["Tell me what you need", "\u062D\u062F\u0651\u062F \u0645\u0627 \u062A\u062D\u062A\u0627\u062C\u0647", "Enhancement, restoration, color correction or compositing.", "\u0645\u0639\u0627\u0644\u062C\u0629 \u0623\u0648 \u062A\u0631\u0645\u064A\u0645 \u0623\u0648 \u062A\u0635\u062D\u064A\u062D \u0623\u0644\u0648\u0627\u0646 \u0623\u0648 \u062F\u0645\u062C."],
+                ["Get the final result", "\u0627\u0633\u062A\u0644\u0645 \u0627\u0644\u0646\u062A\u064A\u062C\u0629 \u0627\u0644\u0646\u0647\u0627\u0626\u064A\u0629", "A polished file, ready to use.", "\u0645\u0644\u0641 \u0645\u062A\u0642\u0646 \u062C\u0627\u0647\u0632 \u0644\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645."]
+            ],
+            tt = document.createElement("ol");
+        if (tt.className = "tm-steps", tt.innerHTML = ht.map((n, u) => `<li class="tm-step" style="--i:${u}"><span class="tm-sn">${u+1}</span><div><div class="tm-st-t" ${$(n[0],n[1])}>${T(n[0],n[1])}</div><div class="tm-st-d" ${$(n[2],n[3])}>${T(n[2],n[3])}</div></div></li>`).join(""), M.after(tt), f && (f.classList.add("ba-cta"), tt.after(f)), "IntersectionObserver" in window) {
+            const n = new IntersectionObserver(u => {
+                u[0].isIntersecting && (tt.classList.add("in"), n.disconnect())
+            }, {
+                threshold: .4
+            });
+            n.observe(tt)
+        } else tt.classList.add("in");
+        f && x && (f.classList.add("ba-cta"), (f.parentElement !== x || x.lastElementChild !== f) && x.appendChild(f), f.style.opacity = "", f.style.visibility = "visible", f.style.pointerEvents = "auto")
+    }
+    new MutationObserver(() => {
+        try {
+            const $ = new URL(location.href);
+            $.searchParams.set("lang", _() ? "ar" : "en"), history.replaceState(null, "", $)
+        } catch {}
+    }).observe(document.documentElement, {
+        attributes: !0,
+        attributeFilter: ["lang"]
+    })
+})();
+/* ===== Part 5 · mini music ball → 6-track bubble menu (video-style glass bubbles) =====
+   EDIT YOUR SONGS HERE: put the files in /audio and change src / names below. T1 keeps your current theme. */
+(() => {
+    "use strict";
+    const TRACKS = [{
+            label: "T1",
+            en: "Tiamo 1",
+            ar: "تيامو 1",
+            src: "audio/theme.mp3",
+            c: "#8b35ff",
+            g: "rgba(139,53,255,.6)"
+        },
+        {
+            label: "T2",
+            en: "Tiamo 2",
+            ar: "تيامو 2",
+            src: "audio/t2.mp3",
+            c: "#16d8ff",
+            g: "rgba(22,216,255,.55)"
+        },
+        {
+            label: "T3",
+            en: "Tiamo 3",
+            ar: "تيامو 3",
+            src: "audio/t3.mp3",
+            c: "#ff5fa2",
+            g: "rgba(255,95,162,.55)"
+        },
+        {
+            label: "T4",
+            en: "Tiamo 4",
+            ar: "تيامو 4",
+            src: "audio/t4.mp3",
+            c: "#ffb84d",
+            g: "rgba(255,184,77,.5)"
+        },
+        {
+            label: "T5",
+            en: "Tiamo 5",
+            ar: "تيامو 5",
+            src: "audio/t5.mp3",
+            c: "#7CFF5B",
+            g: "rgba(124,255,91,.5)"
+        },
+        {
+            label: "T6",
+            en: "Tiamo 6",
+            ar: "تيامو 6",
+            src: "audio/t6.mp3",
+            c: "#4a8cff",
+            g: "rgba(74,140,255,.55)"
+        },
+        /* inner row (sits between each pair of T bubbles): M1 between T1-T2, M2 between T3-T4, M3 between T5-T6 */
+        {
+            label: "M1",
+            en: "Tiamo M1",
+            ar: "تيامو M1",
+            src: "audio/m1.mp3",
+            c: "#d9c8ff",
+            g: "rgba(217,200,255,.55)"
+        },
+        {
+            label: "M2",
+            en: "Tiamo M2",
+            ar: "تيامو M2",
+            src: "audio/m2.mp3",
+            c: "#ffb3dd",
+            g: "rgba(255,179,221,.5)"
+        },
+        {
+            label: "M3",
+            en: "Tiamo M3",
+            ar: "تيامو M3",
+            src: "audio/m3.mp3",
+            c: "#a8f3d4",
+            g: "rgba(168,243,212,.5)"
+        }
+    ];
+    const mini = document.getElementById("tmMini");
+    if (!mini) return;
+    const NT = 6,
+        N = TRACKS.length,
+        SZ = 42,
+        PITCH = 51;
+    const rtl = () => document.documentElement.dir === "rtl" || document.documentElement.lang === "ar";
     const ring = document.createElement("div");
-    ring.className = "tm-ring";
-    Object.assign(ring.style, { width: 2 * R + "px", height: 2 * R + "px", left: x - R + "px", top: y - R + "px" });
+    ring.className = "tmt-ring";
+    ring.id = "tmTracks";
+    ring.setAttribute("role", "group");
     document.body.appendChild(ring);
-    const yLock = window.scrollY || document.documentElement.scrollTop || 0;
-    const vt = document.startViewTransition(() => {
-      pass = true;
-      lb.click();
-      /* View Transitions often reset scroll — pin it inside the update callback */
-      try {
-        if (window.__lenis) window.__lenis.scrollTo(yLock, { immediate: true });
-        else window.scrollTo(0, yLock);
-      } catch (_) { window.scrollTo(0, yLock); }
-      pass = false;
+    const badge = document.createElement("b");
+    badge.className = "tmt-badge";
+    badge.setAttribute("aria-hidden", "true");
+    mini.appendChild(badge);
+    mini.setAttribute("aria-haspopup", "true");
+    mini.setAttribute("aria-expanded", "false");
+    let cur = 0,
+        isOpen = false,
+        dragged = false,
+        pd = null;
+    const btns = TRACKS.map((t, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tmt-b";
+        b.tabIndex = -1;
+        b.textContent = t.label;
+        b.style.setProperty("--c", t.c);
+        b.style.setProperty("--cg", t.g);
+        b.addEventListener("click", () => pick(i));
+        ring.appendChild(b);
+        return b;
     });
-    const pin = () => {
-      try {
-        if (window.__lenis) window.__lenis.scrollTo(yLock, { immediate: true });
-        else window.scrollTo(0, yLock);
-      } catch (_) { window.scrollTo(0, yLock); }
+    const act = {
+        en: {
+            on: "Pause",
+            pz: "Play"
+        },
+        ar: {
+            on: "إيقاف",
+            pz: "تشغيل"
+        }
     };
-    const T = { duration: 1000, easing: "cubic-bezier(.65,0,.2,1)" };
-    ring.animate([{ scale: 0, opacity: 1 }, { scale: 1, opacity: 0.9, offset: 0.8 }, { scale: 1, opacity: 0 }], { ...T, fill: "forwards" }).finished.then(() => ring.remove(), () => ring.remove());
-    vt.ready.then(() => {
-      pin();
-      document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
-        { ...T, pseudoElement: "::view-transition-new(root)" }).catch(() => {});
-    }).catch(() => {});
-    vt.finished.then(pin).catch(pin);
-  }, true);
-}
-
-/* 2 · Scroll progress line + radial gauge on the scroll button */
-const bar = document.createElement("div"); bar.className = "tm-progress"; document.body.appendChild(bar);
-const so = $("#scrollOrbit"); let fg = null;
-if (so) {
-  so.insertAdjacentHTML("beforeend", '<svg class="tm-gauge" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="tmGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b35ff"/><stop offset="1" stop-color="#16d8ff"/></linearGradient></defs><circle class="bg" cx="20" cy="20" r="18.5"/><circle class="fg" cx="20" cy="20" r="18.5" pathLength="100"/></svg>');
-  fg = $(".fg", so);
-}
-
-/* 3 · Sliding pill in the nav + scroll-spy */
-const nav = $("#nav");
-let links = [], active = null, pill = null;
-if (nav) {
-  links = $$("a", nav);
-  pill = document.createElement("i"); pill.className = "tm-pill"; pill.setAttribute("aria-hidden", "true"); nav.prepend(pill);
-  const place = l => {
-    if (!l || innerWidth <= 900) { pill.style.opacity = 0; return; }
-    pill.style.opacity = 1;
-    pill.style.width = l.offsetWidth + 22 + "px"; pill.style.height = l.offsetHeight + 12 + "px";
-    pill.style.transform = `translate(${l.offsetLeft - 11}px,${l.offsetTop - 6}px)`;
-  };
-  const targets = links.map(a => $(a.getAttribute("href")));
-  const spy = () => {
-    if (window.__langScrollLock) return; /* freeze pill while language reflow settles */
-    let idx = 0;
-    targets.forEach((t, i) => {
-      if (!t) return;
-      /* #home is <main> wrapping the page — skip it for probe */
-      if (t.id === "home" && t.tagName === "MAIN") return;
-      if (t.getBoundingClientRect().top <= innerHeight * 0.38) idx = i;
-    });
-    if (scrollY < 80) idx = 0;
-    const strip = $(".social-strip");
-    if (strip && strip.getBoundingClientRect().top <= innerHeight * 0.45) idx = links.length - 1;
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 48) {
-      const contact = $("#contact");
-      if (contact && contact.getBoundingClientRect().top < innerHeight * 0.75) idx = links.length - 1;
-    }
-    if (links[idx] !== active) {
-      active = links[idx]; links.forEach(a => a.classList.toggle("tm-on", a === active)); place(active);
-    }
-  };
-  links.forEach(a => a.addEventListener("pointerenter", () => place(a)));
-  nav.addEventListener("pointerleave", () => place(active));
-  const re = () => place(active);
-  addEventListener("resize", re);
-  new MutationObserver(() => setTimeout(re, 60)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  document.fonts?.ready.then(re);
-  addEventListener("load", () => { spy(); re(); });
-  window.__tmSpy = spy;
-}
-
-let tick = false;
-const onScroll = () => {
-  if (tick) return; tick = true;
-  requestAnimationFrame(() => {
-    tick = false;
-    const max = document.documentElement.scrollHeight - innerHeight, p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-    bar.style.transform = `scaleX(${p})`;
-    if (fg) fg.style.strokeDashoffset = 100 - p * 100;
-    window.__tmSpy && window.__tmSpy();
-  });
-};
-addEventListener("scroll", onScroll, { passive: true }); onScroll();
-
-/* 4 · Staggered rise (blur + lift) as each block enters the viewport */
-const SEL = ".section-kicker,.cr-count,.cr-more,.gallery-card,.social-links a,.contact p,.contact-btn,.ba-copy .btn";
-if ("IntersectionObserver" in window) {
-  const st = $$(SEL).filter(e => !e.closest(".section-heading-scroll") && !e.closest(".hero") && !e.closest("#about") && !e.matches("#creation .cr-head .section-kicker"));
-  st.forEach(e => e.classList.add("tm-st"));
-  st.forEach(e => { if (e.parentElement.closest(".tm-st")) e.classList.remove("tm-st"); });
-  const io = new IntersectionObserver(es => {
-    const hit = es.filter(x => x.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
-    hit.forEach((x, i) => {
-      const el = x.target; io.unobserve(el);
-      el.style.animationDelay = i * 90 + "ms";
-      el.classList.add("tm-in");
-      el.addEventListener("animationend", () => { el.classList.remove("tm-st", "tm-in"); el.style.animationDelay = ""; }, { once: true });
-    });
-  }, { threshold: 0.18, rootMargin: "0px 0px -6% 0px" });
-  $$(".tm-st").forEach(e => io.observe(e));
-  setTimeout(() => $$(".tm-st:not(.tm-in)").forEach(e => { if (e.getBoundingClientRect().top < innerHeight) e.classList.remove("tm-st"); }), 6000);
-}
-
-/* 5 · Cursor-following light on glass cards */
-if (fine) {
-  const cards = $$(".service-grid article,.gallery-card,.ba-card");
-  cards.forEach(c => {
-    if (getComputedStyle(c).position === "static") c.style.position = "relative";
-    const s = document.createElement("i"); s.className = "tm-spot"; s.setAttribute("aria-hidden", "true"); c.appendChild(s);
-  });
-  let pend = null;
-  document.addEventListener("pointermove", e => {
-    const c = e.target.closest?.(".service-grid article,.gallery-card,.ba-card"); if (!c) return;
-    if (pend) return;
-    pend = requestAnimationFrame(() => {
-      pend = null; const r = c.getBoundingClientRect();
-      c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px");
-    });
-  }, { passive: true });
-}
-
-/* 6 · Tooltip that glides after the pointer */
-if (fine) {
-  const tip = document.createElement("div"); tip.className = "tm-tip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
-  const TS = ".lang,.menu,.scroll-orbit,.music-mini,.core,.arrow,.ba-thumb,.social-links a,.mini-wa,.wheel-tick,.wheel-arrow";
-  let cx = 0, cy = 0, tx = 0, ty = 0, raf = 0, timer = 0, cur = null;
-  const loop = () => {
-    cx += (tx - cx) * 0.2; cy += (ty - cy) * 0.2;
-    tip.style.transform = `translate(${cx + 16}px,${cy + 20}px)`;
-    raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.3 || cur ? requestAnimationFrame(loop) : 0;
-  };
-  const label = el => (el.dataset.tip || el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
-  document.addEventListener("pointermove", e => {
-    tx = e.clientX; ty = e.clientY;
-    const el = e.target.closest?.(TS);
-    if (el !== cur) {
-      cur = el; clearTimeout(timer); tip.classList.remove("on");
-      if (el) timer = setTimeout(() => {
-        const t = label(el); if (!t) return;
-        tip.textContent = t; cx = tx; cy = ty; tip.classList.add("on");
-      }, 380);
-    }
-    if (cur && !raf) raf = requestAnimationFrame(loop);
-  }, { passive: true });
-  document.addEventListener("pointerdown", () => { clearTimeout(timer); tip.classList.remove("on"); });
-}
-
-/* 7 · Springy press feedback on every button */
-document.addEventListener("pointerdown", e => {
-  const el = e.target.closest?.(".btn,.contact-btn,.lang,.menu,.mini-wa,.ba-thumb,.arrow,.social-links a,.scroll-orbit,.enter-gate-btn,.core,.music-mini,.wheel-arrow,.wheel-tick");
-  if (!el || !el.animate) return;
-  el.animate([{ scale: 1 }, { scale: 0.94, offset: 0.3 }, { scale: 1.035, offset: 0.68 }, { scale: 1 }], { duration: 440, easing: EASE });
-}, { passive: true });
-})();
-
-/* ===== Part 2 · the same motion language on text, images, certificate, portrait and the music players ===== */
-(() => {
-"use strict";
-const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const EASE = "cubic-bezier(.16,1,.3,1)", fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-
-/* A · Headings: words rise out of a mask, one after another (works for Arabic words too) */
-const HS = ".section-title h2,.cr-head h2,.contact h2,.social-strip h2,.ba-copy h2";
-const wrap = el => {
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), ns = []; let n = 0;
-  while (w.nextNode()) ns.push(w.currentNode);
-  ns.forEach(t => {
-    const f = document.createDocumentFragment();
-    t.nodeValue.split(/(\s+)/).forEach(p => {
-      if (!p) return;
-      if (/^\s+$/.test(p)) { f.append(p); return; }
-      const o = document.createElement("span"); o.className = "tm-w"; o.textContent = p; o.style.setProperty("--wi", n++); f.append(o);
-    });
-    t.replaceWith(f);
-  });
-  return n;
-};
-if ("IntersectionObserver" in window) {
-  const hs = $$(HS).filter(e => !e.closest(".hero,#about,#services,#work,#beforeafter,#creation .cr-head"));
-  hs.forEach(e => e.classList.add("tm-hd"));
-  const io = new IntersectionObserver(es => es.forEach(x => {
-    if (!x.isIntersecting) return;
-    const el = x.target; io.unobserve(el);
-    const n = wrap(el); el.classList.remove("tm-hd");
-    setTimeout(() => $$(".tm-w", el).forEach(o => o.replaceWith(o.textContent)), 1100 + n * 70);
-  }), { threshold: 0.3 });
-  hs.forEach(e => io.observe(e));
-  setTimeout(() => $$(".tm-hd").forEach(e => { if (e.getBoundingClientRect().top < innerHeight) e.classList.remove("tm-hd"); }), 7000);
-
-  /* B · Section numbers roll up from 00 (like the counters in the video) */
-  const ko = new IntersectionObserver(es => es.forEach(x => {
-    if (!x.isIntersecting) return;
-    const el = x.target; ko.unobserve(el);
-    const node = el.firstChild, m = node && node.nodeType === 3 && /^(\d\d)([\s\S]*)$/.exec(node.nodeValue);
-    if (!m) return;
-    const to = +m[1], t0 = performance.now();
-    const step = now => {
-      const p = Math.min(1, (now - t0) / 900), v = Math.round(to * (1 - Math.pow(1 - p, 3)));
-      if (el.firstChild === node) node.nodeValue = String(v).padStart(2, "0") + m[2];
-      if (p < 1) requestAnimationFrame(step);
+    const names = () => {
+        const M = window.__tmMusic,
+            L = rtl() ? "ar" : "en";
+        btns.forEach((b, i) => {
+            let n = TRACKS[i][L];
+            if (i === cur && M) {
+                if (M.playing) n += " · " + act[L].on;
+                else if (M.held) n += " · " + act[L].pz;
+            }
+            b.dataset.name = n;
+            b.setAttribute("aria-label", n);
+        });
     };
-    requestAnimationFrame(step);
-  }), { threshold: 0.8 });
-  $$(".section-kicker").filter(e => !e.closest("#about") && !e.matches("#creation .cr-head .section-kicker")).forEach(e => ko.observe(e));
-}
-
-/* C · Image viewer opens with the circular reveal, from the exact spot you clicked */
-const lbx = $("#mediaLightbox"), stage = $(".lightbox-stage");
-if (lbx && stage) {
-  let ox = innerWidth / 2, oy = innerHeight / 2, on = false;
-  document.addEventListener("pointerdown", e => { if (e.target.closest?.(".media-open,.cr-wall")) { ox = e.clientX; oy = e.clientY; } }, true);
-  new MutationObserver(() => {
-    const open = lbx.classList.contains("open");
-    if (open && !on) {
-      on = true;
-      const R = Math.hypot(Math.max(ox, innerWidth - ox), Math.max(oy, innerHeight - oy));
-      lbx.animate({ clipPath: [`circle(0px at ${ox}px ${oy}px)`, `circle(${R}px at ${ox}px ${oy}px)`] }, { duration: 780, easing: "cubic-bezier(.65,0,.2,1)" });
-      stage.animate({ scale: [0.86, 1], opacity: [0, 1], filter: ["blur(14px)", "blur(0px)"] }, { duration: 950, delay: 140, easing: EASE, fill: "backwards" });
-    } else if (!open && on) { on = false; ox = innerWidth / 2; oy = innerHeight / 2; }
-  }).observe(lbx, { attributes: true, attributeFilter: ["class"] });
-}
-
-/* D · 3D tilt: certificate and portrait lean toward the pointer */
-const tilt = (el, host, max) => {
-  if (!el || !host) return;
-  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
-  const loop = () => {
-    cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
-    const m = Math.hypot(cx, cy);
-    el.style.rotate = m > 0.001 ? `${-cy} ${cx} 0 ${m * max}deg` : "";
-    raf = m > 0.002 || Math.abs(tx) + Math.abs(ty) > 0.002 ? requestAnimationFrame(loop) : 0;
-  };
-  host.addEventListener("pointermove", e => {
-    const r = host.getBoundingClientRect();
-    tx = ((e.clientX - r.left) / r.width - 0.5) * 2; ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    if (!raf) raf = requestAnimationFrame(loop);
-  }, { passive: true });
-  host.addEventListener("pointerleave", () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(loop); });
-};
-/* certificate: light real-3D lean while the pointer is on it (nothing else changes, no foil / glare) */
-const lean = el => {
-  if (!el) return;
-  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0, on = false;
-  const loop = () => {
-    cx += (tx - cx) * 0.1; cy += (ty - cy) * 0.1;
-    if (on || Math.abs(cx) + Math.abs(cy) > 0.004) {
-      el.style.transform = `perspective(1000px) rotateX(${(-cy * 5).toFixed(2)}deg) rotateY(${(cx * 7).toFixed(2)}deg)`;
-      raf = requestAnimationFrame(loop);
-    } else { el.style.transform = ""; el.style.transition = ""; el.style.willChange = ""; raf = 0; }
-  };
-  el.addEventListener("pointerenter", () => { on = true; el.style.transition = "none"; el.style.willChange = "transform"; if (!raf) raf = requestAnimationFrame(loop); });
-  el.addEventListener("pointermove", e => { const r = el.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - 0.5) * 2; ty = ((e.clientY - r.top) / r.height - 0.5) * 2; }, { passive: true });
-  el.addEventListener("pointerleave", () => { on = false; tx = ty = 0; });
-};
-if (fine) { lean($(".cert")); 
-  const ph = $(".about-photo img"), ab = $("#about");
-  if (ph && ab) {
-    let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
-    const loop = () => { cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08; ph.style.translate = `${(cx * -9).toFixed(2)}px ${(cy * -6).toFixed(2)}px`; raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(loop) : 0; };
-    ab.addEventListener("pointermove", e => { const r = ab.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - 0.5) * 2; ty = ((e.clientY - r.top) / r.height - 0.5) * 2; if (!raf) raf = requestAnimationFrame(loop); }, { passive: true });
-    ab.addEventListener("pointerleave", () => { tx = ty = 0; if (!raf) raf = requestAnimationFrame(loop); });
-  }
-}
-
-/* E · Music: expanding light rings while the music plays (big orb + small player) */
-const orb = $("#tmOrb"), mini = $("#tmMini");
-if (orb) {
-  const ring = (host, orbEl) => {
-    const i = document.createElement("i"); i.className = "tm-rip";
-    if (orbEl) { const h = host.getBoundingClientRect(), o = orbEl.getBoundingClientRect(); Object.assign(i.style, { inset: "auto", left: o.left - h.left + "px", top: o.top - h.top + "px", width: o.width + "px", height: o.height + "px" }); }
-    host.appendChild(i);
-    const done = () => i.remove();
-    i.animate([{ scale: 1, opacity: 0.6 }, { scale: 1.85, opacity: 0 }], { duration: 2400, easing: "cubic-bezier(.2,.7,.3,1)" }).finished.then(done, done);
-  };
-  const hv = orb.closest(".hero-visual") || orb.parentElement; let t = 0;
-  const emit = () => ring(hv, orb);
-  const sync = () => {
-    const play = orb.getAttribute("aria-pressed") === "true";
-    document.body.classList.toggle("tm-playing", play);
-    clearInterval(t); if (play) { emit(); t = setInterval(emit, 1200); }
-  };
-  new MutationObserver(sync).observe(orb, { attributes: true, attributeFilter: ["aria-pressed"] });
-}
-
-/* F · Hero depth: tags, stars and orb drift gently against the pointer */
-const hv = $(".hero-visual"), hero = $(".hero");
-if (hv && hero && fine) {
-  const L = $$(".floating-tag,.neon-star,.core", hv).map((el, i) => ({ el, d: el.classList.contains("core") ? 8 : 12 + (i % 4) * 8 }));
-  let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
-  const loop = () => {
-    cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
-    L.forEach(o => { o.el.style.translate = `${(cx * o.d).toFixed(2)}px ${(cy * o.d).toFixed(2)}px`; });
-    raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(loop) : 0;
-  };
-  hero.addEventListener("pointermove", e => {
-    tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2;
-    if (!raf) raf = requestAnimationFrame(loop);
-  }, { passive: true });
-}
+    const sync = () => {
+        const M = window.__tmMusic,
+            pl = !!(M && M.playing),
+            pz = !!(M && !M.playing && M.held);
+        badge.textContent = pz ? "" : TRACKS[cur].label;
+        badge.classList.toggle("is-paused", pz);
+        mini.classList.toggle("tmt-paused", pz);
+        btns.forEach((b, i) => {
+            b.classList.toggle("is-on", pl && i === cur);
+            b.classList.toggle("is-pz", pz && i === cur);
+        });
+        names();
+    };
+    const pol = (R, a) => ({
+        x: R * Math.cos(a * Math.PI / 180),
+        y: R * Math.sin(a * Math.PI / 180)
+    });
+    const spanA = (a0, a1) => Array.from({
+        length: NT
+    }, (_, k) => a0 + (a1 - a0) * k / (NT - 1));
+    const arcA = (cx, cy) => {
+        const de = document.documentElement,
+            W = de.clientWidth,
+            H = de.clientHeight,
+            mx = SZ / 2 + 16,
+            top = 84 + SZ / 2;
+        let fb = null;
+        for (let R = 128; R <= 214; R += 10) {
+            const step = PITCH / R * 180 / Math.PI,
+                ok = new Array(360);
+            for (let i = 0; i < 360; i++) {
+                const a = (i - 180) * Math.PI / 180,
+                    x = cx + R * Math.cos(a),
+                    y = cy + R * Math.sin(a);
+                ok[i] = x >= mx && x <= W - mx && y >= top && y <= H - mx;
+            }
+            if (ok.every(Boolean)) return {
+                R: 124,
+                ang: spanA(-90, -90 + 360 * (NT - 1) / NT)
+            };
+            const z = ok.indexOf(false);
+            let len = 0,
+                start = 0,
+                bl = 0,
+                bs = 0;
+            for (let k = 1; k <= 360; k++) {
+                const i = (z + k) % 360;
+                if (ok[i]) {
+                    if (!len) start = i;
+                    len++;
+                    if (len > bl) {
+                        bl = len;
+                        bs = start;
+                    }
+                } else len = 0;
+            }
+            const span = bl - 1 - 4;
+            fb = {
+                R,
+                a0: bs - 180 + 2,
+                span: Math.max(span, 0)
+            };
+            if (span >= (NT - 1) * step) {
+                const sp = Math.min(span / (NT - 1), step * 1.35),
+                    tot = sp * (NT - 1),
+                    a0 = fb.a0 + (span - tot) / 2;
+                return {
+                    R,
+                    ang: spanA(a0, a0 + tot)
+                };
+            }
+        }
+        const sp = fb.span / (NT - 1);
+        return {
+            R: fb.R,
+            ang: spanA(fb.a0, fb.a0 + sp * (NT - 1))
+        };
+    };
+    /* 6 T bubbles on the outer arc, then M1..M3 on an inner arc, each one midway between a pair of T bubbles */
+    const layout = (cx, cy) => {
+        const {
+            R,
+            ang
+        } = arcA(cx, cy), out = ang.map(a => pol(R, a)), Ri = Math.max(68, R - 54);
+        for (let i = 0; i < N - NT; i++) out.push(pol(Ri, (ang[2 * i] + ang[2 * i + 1]) / 2));
+        return out;
+    };
+    const ripple = (cx, cy, w) => {
+        const r = document.createElement("span");
+        r.style.cssText = "position:fixed;z-index:56;pointer-events:none;border-radius:50%;border:1.5px solid rgba(220,200,255,.85);box-shadow:0 0 18px rgba(139,53,255,.55);left:" + (cx - w / 2) + "px;top:" + (cy - w / 2) + "px;width:" + w + "px;height:" + w + "px";
+        document.body.appendChild(r);
+        const a = r.animate([{
+            transform: "scale(1)",
+            opacity: .9
+        }, {
+            transform: "scale(2.5)",
+            opacity: 0
+        }], {
+            duration: 650,
+            easing: "ease-out"
+        });
+        a.onfinish = () => r.remove();
+    };
+    const open = byKey => {
+        if (isOpen) return;
+        const r = mini.getBoundingClientRect(),
+            cx = r.left + r.width / 2,
+            cy = r.top + r.height / 2,
+            A = layout(cx, cy);
+        names();
+        sync();
+        ring.classList.add("noanim");
+        btns.forEach((b, k) => {
+            b.style.setProperty("--cx", cx + "px");
+            b.style.setProperty("--cy", cy + "px");
+            b.style.setProperty("--dl", (k < NT ? k * 55 : (2 * (k - NT) + 1) * 55 + 25) + "ms");
+            b.tabIndex = 0;
+        });
+        void ring.offsetWidth;
+        ring.classList.remove("noanim");
+        btns.forEach((b, k) => {
+            b.style.setProperty("--tx", A[k].x.toFixed(1) + "px");
+            b.style.setProperty("--ty", A[k].y.toFixed(1) + "px");
+        });
+        ring.classList.add("open");
+        mini.classList.add("tmt-open");
+        mini.setAttribute("aria-expanded", "true");
+        isOpen = true;
+        ripple(cx, cy, r.width);
+        if (byKey) setTimeout(() => btns[cur].focus(), 60);
+    };
+    const close = (now, refocus) => {
+        if (!isOpen) return;
+        isOpen = false;
+        btns.forEach((b, k) => {
+            b.style.setProperty("--dl", now ? "0ms" : (N - 1 - k) * 40 + "ms");
+            b.style.removeProperty("--tx");
+            b.style.removeProperty("--ty");
+            b.tabIndex = -1;
+        });
+        ring.classList.remove("open");
+        mini.classList.remove("tmt-open");
+        mini.setAttribute("aria-expanded", "false");
+        if (refocus) mini.focus();
+    };
+    const pick = i => {
+        const M = window.__tmMusic;
+        if (!M || typeof M.play !== "function") {
+            close();
+            return;
+        }
+        const r = mini.getBoundingClientRect();
+        if (i === cur && M.playing) {
+            M.pause();
+            close(true);
+            return;
+        }
+        cur = i;
+        M.play(TRACKS[i].src);
+        sync();
+        document.dispatchEvent(new CustomEvent("tm-track", {
+            detail: {
+                i
+            }
+        }));
+        ripple(r.left + r.width / 2, r.top + r.height / 2, r.width);
+        close();
+    };
+    mini.addEventListener("pointerdown", e => {
+        pd = {
+            x: e.clientX,
+            y: e.clientY
+        };
+        dragged = false;
+    });
+    mini.addEventListener("pointermove", e => {
+        if (pd && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 6) {
+            dragged = true;
+            close(true);
+        }
+    });
+    mini.addEventListener("pointerup", () => {
+        pd = null;
+    });
+    document.addEventListener("click", e => {
+        if (!e.target.closest || !e.target.closest("#tmMini")) return;
+        if (dragged) {
+            dragged = false;
+            return;
+        }
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        isOpen ? close() : open(e.detail === 0);
+    }, true);
+    document.addEventListener("pointerdown", e => {
+        if (isOpen && !e.target.closest(".tmt-b") && !e.target.closest("#tmMini")) close();
+    }, true);
+    document.addEventListener("keydown", e => {
+        if (isOpen && e.key === "Escape") close(false, true);
+    });
+    document.addEventListener("tm-music", e => {
+        sync();
+        if (!e.detail.playing) close(true);
+    });
+    new MutationObserver(() => {
+        if (!mini.classList.contains("show")) close(true);
+    }).observe(mini, {
+        attributes: true,
+        attributeFilter: ["class"]
+    });
+    addEventListener("resize", () => close(true));
+    names();
+    sync();
+    window.__tmTracks = {
+        tracks: TRACKS,
+        arc: layout,
+        cur: () => cur
+    };
 })();
 
-/* ===== Part 3 · Services wheel: it now reacts to every turn ===== */
+/* ===== Part 6 · side-rail mini music player (bottom row of the rail: AR · Studio · WhatsApp · ♪) =====
+   Same headphone-ball look, scaled down. Click = play / pause the current track, with the time left under the row. */
 (() => {
-"use strict";
-const grid = document.querySelector("#services .service-grid");
-if (!grid) return;
-const cards = [...grid.querySelectorAll(":scope > article")];
-if (cards.length < 3) return;
-const EASE = "cubic-bezier(.16,1,.3,1)", SPRING = "cubic-bezier(.34,1.56,.64,1)";
-const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-const q = (c, sel) => c.querySelector(sel);
-
-const halo = document.createElement("i"); halo.className = "tm-halo"; halo.setAttribute("aria-hidden", "true"); grid.prepend(halo);
-cards.forEach(c => { const g = document.createElement("i"); g.className = "tm-glint"; g.setAttribute("aria-hidden", "true"); c.appendChild(g); });
-
-/* the outlined number "decodes": random digits, then settles on the real one */
-const decode = el => {
-  const n = el.firstChild; if (!n || n.nodeType !== 3) return;
-  const txt = n.nodeValue, t0 = performance.now();
-  el.classList.remove("tm-lit");
-  const step = now => {
-    const p = Math.min(1, (now - t0) / 700);
-    if (el.firstChild === n) n.nodeValue = p < 1 ? txt.replace(/\d/g, () => Math.floor(Math.random() * 10)) : txt;
-    if (p < 1) requestAnimationFrame(step);
-    else if (el.closest("article")?.classList.contains("is-active")) el.classList.add("tm-lit");   // neon only on the centre card
-  };
-  requestAnimationFrame(step);
-};
-
-/* every time a card becomes the centre card */
-const onActive = card => {
-  const ico = q(card, ":scope > span"), num = q(card, "small"), h = q(card, "h3"), p = q(card, "p"), g = q(card, ".tm-glint");
-  ico?.animate([{ scale: 0.55, rotate: "-28deg", opacity: 0.4 }, { scale: 1.2, rotate: "7deg", opacity: 1, offset: 0.6 }, { scale: 1, rotate: "0deg", opacity: 1 }], { duration: 950, easing: SPRING });
-  h?.animate({ translate: ["0 16px", "0 0"], opacity: [0, 1], filter: ["blur(9px)", "blur(0px)"] }, { duration: 780, delay: 140, easing: EASE, fill: "backwards" });
-  p?.animate({ filter: ["blur(7px)", "blur(0px)"] }, { duration: 780, delay: 260, easing: EASE, fill: "backwards" });
-  num && decode(num);
-  if (g) { g.classList.remove("go"); void g.offsetWidth; g.classList.add("go"); }
-  const i = cards.indexOf(card);
-  grid.style.setProperty("--tmh", (272 - (i / (cards.length - 1)) * 86).toFixed(1));   // light colour glides purple -> cyan along the list
-};
-cards.forEach(c => {
-  let was = c.classList.contains("is-active");
-  new MutationObserver(() => { const now = c.classList.contains("is-active"); if (now && !was) onActive(c); if (!now && was) q(c, "small")?.classList.remove("tm-lit"); was = now; }).observe(c, { attributes: true, attributeFilter: ["class"] });
-});
-
-/* first appearance: the opening card decodes its number and lights up too */
-if ("IntersectionObserver" in window) {
-  const f = new IntersectionObserver(es => { if (es[0].isIntersecting) { f.disconnect(); const c = cards.find(x => x.classList.contains("is-active")), n = c && q(c, "small"); if (n) setTimeout(() => decode(n), 700); } }, { threshold: 0.4 });
-  f.observe(grid);
-}
-
-/* the active card's icon and number drift against the pointer (CSS reads --px / --py) */
-if (fine) {
-  grid.addEventListener("pointermove", e => {
-    const c = e.target.closest?.("article.is-active"); if (!c) return;
-    const r = c.getBoundingClientRect();
-    c.style.setProperty("--px", (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
-    c.style.setProperty("--py", (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
-  }, { passive: true });
-  grid.addEventListener("pointerleave", () => cards.forEach(c => { c.style.setProperty("--px", 0); c.style.setProperty("--py", 0); }));
-}
-
-/* side rail: ticks swell like a dock near the pointer and show the service name */
-const rail = grid.querySelector(".wheel-rail");
-if (rail) {
-  const ticks = [...rail.querySelectorAll(".wheel-tick")];
-  const tips = () => ticks.forEach((t, i) => { const h = cards[i] && q(cards[i], "h3"); if (h) t.dataset.tip = h.textContent.trim(); });
-  tips(); new MutationObserver(() => setTimeout(tips, 80)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  if (fine) {
-    rail.addEventListener("pointermove", e => ticks.forEach(t => {
-      const r = t.getBoundingClientRect(), d = Math.abs(e.clientY - (r.top + r.height / 2)), k = Math.exp(-(d * d) / (2 * 24 * 24));
-      t.style.scale = `${(1 + k * 0.7).toFixed(3)} ${(1 + k * 1.3).toFixed(3)}`;
-    }), { passive: true });
-    rail.addEventListener("pointerleave", () => ticks.forEach(t => { t.style.scale = ""; }));
-  }
-}
-})();
-
-/* ===== Part 4 · mini player, toasts, enter gate ===== */
-(() => {
-"use strict";
-const $ = (q, r = document) => r.querySelector(q);
-const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-const http = /^https?:$/.test(location.protocol);
-
-/* A · small music player: grab it anywhere, it glides with inertia and settles on the nearest side */
-const mini = $("#tmMini");
-if (mini) {
-  let ox = 0, oy = 0, tx = 0, ty = 0, vx = 0, vy = 0, sx = 0, sy = 0, sox = 0, soy = 0, lx = 0, ly = 0, lt = 0, down = false, moved = false, raf = 0;
-  const put = () => { mini.style.setProperty("--mx", ox.toFixed(1) + "px"); mini.style.setProperty("--my", oy.toFixed(1) + "px"); };
-  const cl = (v, a, b) => Math.min(b, Math.max(a, v));
-  const lim = () => { const r = mini.getBoundingClientRect(), bx = r.left - ox, by = r.top - oy, m = 12; return { x0: m - bx, x1: innerWidth - m - r.width - bx, y0: 84 - by, y1: innerHeight - m - r.height - by }; };
-  const glide = () => {
-    ox += (tx - ox) * 0.14; oy += (ty - oy) * 0.14; put();
-    if (Math.abs(tx - ox) + Math.abs(ty - oy) > 0.4) raf = requestAnimationFrame(glide); else { ox = tx; oy = ty; put(); raf = 0; }
-  };
-  mini.addEventListener("pointerdown", e => {
-    if (e.button > 0) return;
-    down = true; moved = false; sx = lx = e.clientX; sy = ly = e.clientY; sox = ox; soy = oy; lt = performance.now(); vx = vy = 0;
-    cancelAnimationFrame(raf); raf = 0;
-    try { mini.setPointerCapture(e.pointerId); } catch (_) {}
-  });
-  mini.addEventListener("pointermove", e => {
-    if (!down) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!moved && Math.hypot(dx, dy) > 6) { moved = true; mini.classList.add("is-dragging"); }
-    if (!moved) return;
-    const L = lim(); ox = cl(sox + dx, L.x0, L.x1); oy = cl(soy + dy, L.y0, L.y1); put();
-    const now = performance.now(), dt = Math.max(1, now - lt);
-    vx = vx * 0.6 + ((e.clientX - lx) / dt) * 0.4; vy = vy * 0.6 + ((e.clientY - ly) / dt) * 0.4; lx = e.clientX; ly = e.clientY; lt = now;
-  });
-  const end = () => {
-    if (!down) return; down = false; mini.classList.remove("is-dragging"); if (!moved) return;
-    const L = lim(); tx = ox + vx * 260 > (L.x0 + L.x1) / 2 ? L.x1 : L.x0; ty = cl(oy + vy * 260, L.y0, L.y1);
-    raf = requestAnimationFrame(glide);
-  };
-  mini.addEventListener("pointerup", end); mini.addEventListener("pointercancel", end);
-  mini.addEventListener("click", e => { if (moved) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; } }, true);
-  addEventListener("resize", () => { const L = lim(); tx = cl(ox, L.x0, L.x1); ty = cl(oy, L.y0, L.y1); if (!raf) raf = requestAnimationFrame(glide); });
-}
-
-/* B · toasts: the countdown line matches each toast's real lifetime */
-const host = $("#toastHost");
-if (host) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
-  if (n.nodeType === 1 && n.classList.contains("toast")) n.style.setProperty("--tm-dur", n.classList.contains("toast-success") ? "2600ms" : n.classList.contains("toast-welcome") ? "3800ms" : "3400ms");
-}))).observe(host, { childList: true });
-
-/* C · enter gate: logo glow + light sweep + 3D lean, and a burst when you enter */
-const gate = $("#enterGate"), btn = $("#enterGateBtn"), wrap = gate && $(".enter-gate-logo-wrap", gate), img = gate && $(".enter-gate-logo", gate);
-if (gate && btn && wrap && img) {
-  const halo = document.createElement("i"); halo.className = "tm-gate-halo"; halo.setAttribute("aria-hidden", "true"); btn.prepend(halo);
-  if (http) {   // the sweep is masked by the logo's own shape (needs http/https, not file://)
-    const sh = document.createElement("i"); sh.className = "tm-gate-sheen"; sh.setAttribute("aria-hidden", "true");
-    const u = `url("${img.currentSrc || img.src}")`; sh.style.webkitMaskImage = u; sh.style.maskImage = u; wrap.appendChild(sh);
-  }
-  if (fine) gate.addEventListener("pointermove", e => {
-    wrap.style.transform = `perspective(800px) rotateY(${((e.clientX / innerWidth - 0.5) * 18).toFixed(2)}deg) rotateX(${((e.clientY / innerHeight - 0.5) * -14).toFixed(2)}deg)`;
-  }, { passive: true });
-  const go = e => {
-    if (gate.classList.contains("tm-gate-go")) return; gate.classList.add("tm-gate-go");
-    const x = e.clientX ?? innerWidth / 2, y = e.clientY ?? innerHeight / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const ring = document.createElement("div"); ring.className = "tm-ring";
-    Object.assign(ring.style, { width: 2 * R + "px", height: 2 * R + "px", left: x - R + "px", top: y - R + "px" });
-    document.body.appendChild(ring);
-    const done = () => ring.remove();
-    ring.animate([{ scale: 0, opacity: 0.9 }, { scale: 1, opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.2,.7,.2,1)" }).finished.then(done, done);
-  };
-  btn.addEventListener("click", go, true);
-  gate.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") go({}); }, true);
-}
-})();
-
-/* ===== Part 5 · Before/After dressing (measured from the real photos) + language in the URL ===== */
-(() => {
-"use strict";
-const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
-const ar = () => document.documentElement.lang === "ar";
-const lay = $(".ba-copy"), chips = lay && $(".ba-chips", lay), cta = lay && lay.querySelector(":scope > a.btn"), stage = $(".ba-stage");
-
-if (lay && chips) {
-  const tx = (en, a) => `data-en="${en}" data-ar="${a}"`, tt = (en, a) => (ar() ? a : en);
-  if (cta) { cta.setAttribute("data-ar", "هل لديك صورة تحتاج إلى لمسة؟ ↖"); if (ar()) cta.innerHTML = cta.getAttribute("data-ar"); }
-
-  /* ---- what changed between BEFORE and AFTER, measured on the real pixels ---- */
-  const W = 160, H = 200;
-  const grab = img => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
-  const skinMask = d => {
-    const n = W * H, k = new Uint8Array(n); let c = 0;
-    for (let i = 0; i < n; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], y = 0.299 * r + 0.587 * g + 0.114 * b, cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b; if (y > 40 && cb > 77 && cb < 127 && cr > 133 && cr < 173) { k[i] = 1; c++; } }
-    return { k, f: c / n };
-  };
-  const feat = (d, mask) => {
-    const n = W * H, L = new Float32Array(n); let sl = 0, ss = 0, dk = 0;
-    for (let i = 0; i < n; i++) { const r = d[i * 4] / 255, g = d[i * 4 + 1] / 255, b = d[i * 4 + 2] / 255, l = 0.299 * r + 0.587 * g + 0.114 * b; L[i] = l; sl += l; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); ss += mx ? (mx - mn) / mx : 0; if (l < 0.2) dk++; }
-    const m = sl / n; let v = 0; for (let i = 0; i < n; i++) { const t = L[i] - m; v += t * t; }
-    let sg = 0, kg = 0, kn = 0;
-    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const i = y * W + x, g = Math.abs(L[i + 1] - L[i]) + Math.abs(L[i + W] - L[i]); sg += g; if (mask[i]) { kg += g; kn++; } }
-    return { m, sd: Math.sqrt(v / n), sat: ss / n, dark: dk / n, sharp: sg / ((W - 1) * (H - 1)), skin: kn ? kg / kn : 0 };
-  };
-  const analyze = (ib, ia) => {
-    const db = grab(ib), da = grab(ia), sm = skinMask(da), fb = feat(db, sm.k), fa = feat(da, sm.k);
-    let df = 0; for (let i = 0; i < W * H; i++) df += (Math.abs(db[i * 4] - da[i * 4]) + Math.abs(db[i * 4 + 1] - da[i * 4 + 1]) + Math.abs(db[i * 4 + 2] - da[i * 4 + 2])) / 765; df /= W * H;
-    const c = (v, a) => Math.max(0, Math.min(1, v / a)), C = [];
-    const dS = fa.sat - fb.sat, dL = fa.m - fb.m, dC = fa.sd - fb.sd, dSh = fa.sharp - fb.sharp, mono = fb.sat < 0.12;
-    const skinDrop = fb.skin > 0.002 && sm.f > 0.04 ? (fb.skin - fa.skin) / fb.skin : 0;
-    if (mono && dS > 0.06) C.push([c(dS, 0.3) + 0.15, "Colorization", "تلوين الصورة"]);
-    else if (Math.abs(dS) > 0.04) C.push([c(Math.abs(dS), 0.25), dS > 0 ? "Color grading and vibrance" : "Color correction", dS > 0 ? "تدرّج الألوان وتعزيز الحيوية" : "تصحيح الألوان"]);
-    if (Math.abs(dL) > 0.035) C.push([c(Math.abs(dL), 0.2), dL > 0 ? "Exposure and light recovery" : "Highlight control", dL > 0 ? "استرجاع الإضاءة والتعريض" : "ضبط الإضاءة الزائدة"]);
-    if (fb.dark - fa.dark > 0.06) C.push([c(fb.dark - fa.dark, 0.3), "Shadow detail recovery", "استعادة تفاصيل الظلال"]);
-    if (Math.abs(dC) > 0.025) C.push([c(Math.abs(dC), 0.12), dC > 0 ? "Tone and contrast" : "Tone softening", dC > 0 ? "الدرجات اللونية والتباين" : "تلطيف الدرجات"]);
-    if (dSh > 0.004) C.push([c(dSh, 0.03), "Detail sharpening", "تعزيز الحدّة والتفاصيل"]);
-    if (dSh < -0.004 && skinDrop <= 0.15) C.push([c(-dSh, 0.03), "Noise reduction", "إزالة التشويش"]);
-    if (skinDrop > 0.15) C.push([c(skinDrop, 0.5) + 0.1, "Skin refinement", "صقل البشرة"]);
-    if (mono && fa.sat < 0.2 && df > 0.04) C.push([c(df, 0.25) + 0.1, "Damage and scratch repair", "إصلاح التلف والخدوش"]);
-    C.sort((a, b) => b[0] - a[0]);
-    const pick = C.filter((x, i) => i < 3 || x[0] > 0.25).slice(0, 5);
-    [[0.2, "Detail refinement", "صقل التفاصيل"], [0.18, "Light balance", "موازنة الإضاءة"], [0.15, "Final polish", "اللمسة النهائية"]].forEach(f => { if (pick.length < 3 && !pick.some(x => x[1] === f[1])) pick.push(f); });
-    const has = n => pick.some(x => x[1] === n);
-    const name = has("Colorization") || has("Damage and scratch repair") ? ["Photo restoration", "ترميم الصورة"] : has("Skin refinement") ? ["Portrait enhancement", "تحسين البورتريه"] : has("Exposure and light recovery") || has("Shadow detail recovery") || has("Noise reduction") ? ["Low-light enhancement", "تحسين الإضاءة"] : ["Photo enhancement", "تحسين الصورة"];
-    return { name, list: pick.map(x => [x[1], x[2]]), w: pick.map(x => Math.round(35 + 65 * Math.min(1, x[0]))), pct: Math.round(Math.max(0.12, Math.min(1, df / 0.3)) * 100) };
-  };
-  /* Fixed layer presets per photo (stable names + count — no live analysis jitter) */
-  const PRESETS = {
-    1: { name: ["Low-light enhancement", "تحسين الإضاءة"], list: [["Exposure and light recovery", "استرجاع الإضاءة والتعريض"], ["Shadow detail recovery", "استعادة تفاصيل الظلال"], ["Tone and contrast", "الدرجات اللونية والتباين"], ["Detail sharpening", "تعزيز الحدّة والتفاصيل"]], w: [94, 86, 74, 62], pct: 75 },
-    2: { name: ["Low-light enhancement", "تحسين الإضاءة"], list: [["Detail sharpening", "تعزيز الحدّة والتفاصيل"], ["Color grading and vibrance", "تدرّج الألوان وتعزيز الحيوية"], ["Tone and contrast", "الدرجات اللونية والتباين"], ["Exposure and light recovery", "استرجاع الإضاءة والتعريض"]], w: [90, 82, 70, 58], pct: 45 },
-    3: { name: ["Portrait enhancement", "تحسين البورتريه"], list: [["Skin refinement", "صقل البشرة"], ["Color grading and vibrance", "تدرّج الألوان وتعزيز الحيوية"], ["Tone and contrast", "الدرجات اللونية والتباين"], ["Detail refinement", "صقل التفاصيل"]], w: [92, 84, 72, 60], pct: 58 },
-    4: { name: ["Photo restoration", "ترميم الصورة"], list: [["Tone and contrast", "الدرجات اللونية والتباين"], ["Face detail", "تفاصيل الوجه"], ["Damage and scratch repair", "إصلاح التلف والخدوش"], ["Colorization", "تلوين الصورة"]], w: [93, 85, 73, 55], pct: 68 },
-    5: { name: ["Photo enhancement", "تحسين الصورة"], list: [["Detail sharpening", "تعزيز الحدّة والتفاصيل"], ["Tone and contrast", "الدرجات اللونية والتباين"], ["Detail refinement", "صقل التفاصيل"], ["Light balance", "موازنة الإضاءة"]], w: [88, 78, 66, 54], pct: 22 },
-    6: { name: ["Portrait enhancement", "تحسين البورتريه"], list: [["Color grading and vibrance", "تدرّج الألوان وتعزيز الحيوية"], ["Skin refinement", "صقل البشرة"], ["Light and glow", "إضاءة وتوهج"], ["Tone and contrast", "الدرجات اللونية والتباين"]], w: [91, 83, 71, 59], pct: 52 },
-    7: { name: ["Low-light enhancement", "تحسين الإضاءة"], list: [["Exposure and light recovery", "استرجاع الإضاءة والتعريض"], ["Noise reduction", "إزالة التشويش"], ["Shadow detail recovery", "استعادة تفاصيل الظلال"], ["Background clean-up", "تنظيف الخلفية"]], w: [95, 84, 72, 60], pct: 70 },
-    8: { name: ["Portrait enhancement", "تحسين البورتريه"], list: [["Skin refinement", "صقل البشرة"], ["Tone and contrast", "الدرجات اللونية والتباين"], ["Color grading and vibrance", "تدرّج الألوان وتعزيز الحيوية"], ["Final polish", "اللمسة النهائية"]], w: [90, 80, 68, 56], pct: 48 }
-  };
-  const TPL = {
-    portrait: { n: ["Portrait enhancement", "تحسين البورتريه"], l: [["Color grading and vibrance", "تدرّج الألوان وتعزيز الحيوية"], ["Skin refinement", "صقل البشرة"], ["Light and glow", "إضاءة وتوهج"], ["Tone and contrast", "الدرجات اللونية والتباين"]] },
-    night: { n: ["Low-light enhancement", "تحسين الإضاءة"], l: [["Exposure and light recovery", "استرجاع الإضاءة والتعريض"], ["Noise reduction", "إزالة التشويش"], ["Shadow detail recovery", "استعادة تفاصيل الظلال"], ["Background clean-up", "تنظيف الخلفية"]] },
-    restore: { n: ["Photo restoration", "ترميم الصورة"], l: [["Tone and contrast", "الدرجات اللونية والتباين"], ["Face detail", "تفاصيل الوجه"], ["Damage and scratch repair", "إصلاح التلف والخدوش"], ["Colorization", "تلوين الصورة"]] }
-  };
-  const ORDER = ["portrait", "night", "restore", "restore", "restore", "portrait", "night", "portrait"];
-  const fallback = n => {
-    if (PRESETS[n]) return PRESETS[n];
-    const t = TPL[ORDER[(n - 1) % ORDER.length]];
-    return { name: t.n, list: t.l, w: [92, 80, 68, 56], pct: null };
-  };
-  const fromData = th => { const e = th.dataset.layersEn.split("|"), a = (th.dataset.layersAr || th.dataset.layersEn).split("|"); return { name: [th.dataset.titleEn || "Edits", th.dataset.titleAr || "التعديلات"], list: e.map((x, i) => [x, a[i] || x]), w: e.map((_, i) => [92, 80, 68, 58, 50][i] || 50), pct: th.dataset.intensity ? +th.dataset.intensity : null }; };
-
-  const GR = ["linear-gradient(135deg,#8b35ff,#16d8ff)", "linear-gradient(135deg,#c4b5fd,#8b35ff)", "linear-gradient(135deg,#16d8ff,#6420b8)", "linear-gradient(135deg,#f0abfc,#7c3aed)", "linear-gradient(135deg,#475569,#1e1b2e)", "linear-gradient(135deg,#334155,#0f172a)"];
-  const num = t => +((/ba(\d+)-before/.exec(t.dataset.before || "") || [])[1]) || 1;
-  const thumbs = () => $$(".ba-thumb");
-  const imgB = $(".ba-img-before"), imgA = $(".ba-img-after");
-  const waitImg = (img, n) => new Promise(res => { let t = 0; const chk = () => { const m = /ba(\d+)-/.exec((img && (img.currentSrc || img.src)) || ""); if (m && +m[1] === n && img.complete && img.naturalWidth > 0) return res(img); if (++t > 150) return res(null); setTimeout(chk, 100); }; chk(); });
-
-  const panel = document.createElement("div"); panel.className = "tm-layers"; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", "Layers");
-  let rows = [], total = 3, curN = -1, tok = 0, pct = null; const cache = {}, measured = {};
-  const showPct = v => { const e = $(".tm-pct", panel); if (!e) return; e.style.display = pct == null ? "none" : ""; e.textContent = (ar() ? "شدّة التعديل " : "EDIT ") + v + "%"; };
-  const countUp = () => { if (pct == null) return showPct(0); const t0 = performance.now(), to = pct, f = now => { const p = Math.min(1, (now - t0) / 800); showPct(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
-  const head = (name) => `<div class="tm-layers-h"><span ${tx("LAYERS", "الطبقات")}>${tt("LAYERS", "الطبقات")}</span>${name ? `<b ${tx(name[0], name[1])}>${tt(name[0], name[1])}</b>` : "<b></b>"}<em class="tm-pct"></em></div>`;
-  const skeleton = () => { panel.innerHTML = head(null) + [0, 1, 2, 3].map(i => `<div class="tm-layer sk" style="--i:${i}"><i class="tm-eye"></i><i class="tm-th"></i><span class="tm-ln"></span><span class="tm-op"><i></i></span></div>`).join(""); rows = []; pct = null; showPct(0); };
-  const draw = info => {
-    /* Stable layer count (max 4, no "Original photo") so the CTA never jumps or gets clipped */
-    const all = info.list.slice(0, 4); total = all.length; pct = info.pct;
-    panel.innerHTML = head(info.name) + all.map((r, i) => `<div class="tm-layer" style="--i:${i};--g:${GR[i % GR.length]};--w:${(info.w && info.w[i]) || 100}%"><i class="tm-eye"></i><i class="tm-th"></i><span class="tm-ln" ${tx(r[0], r[1])}>${tt(r[0], r[1])}</span><span class="tm-op"><i></i></span></div>`).join("");
-    rows = $$(".tm-layer", panel); countUp(); sync();
-  };
-  const render = async (n, force) => {
-    if (n === curN && (!force || measured[n])) return; curN = n; const my = ++tok; skeleton();
-    let info = cache[n];
-    if (!info) {
-      const th = thumbs().find(t => num(t) === n);
-      /* Priority: data-attrs on thumb → fixed PRESETS → fallback (no live analyze = stable layers) */
-      if (th && th.dataset.layersEn) { info = fromData(th); measured[n] = true; }
-      else if (PRESETS[n]) { info = PRESETS[n]; measured[n] = true; }
-      else { info = fallback(n); measured[n] = true; }
-      if (info && measured[n]) cache[n] = info;
-    }
-    if (my === tok) draw(info);
-  };
-  /* the layers switch on as the slider reveals more of AFTER */
-  function sync() {
-    const p = parseFloat(stage ? stage.style.getPropertyValue("--p") : "50"), pr = Math.min(1, Math.max(0, 1 - (isNaN(p) ? 50 : p) / 100));
-    rows.forEach((r, i) => { const last = i === rows.length - 1, th = ((total - i) / (total + 1)) * 0.95; r.classList.toggle("on", last || pr >= th); });
-  }
-  chips.after(panel); render(1);
-  [imgB, imgA].forEach(im => im && im.addEventListener("load", () => { const m = /ba(\d+)-/.exec(im.currentSrc || im.src || ""); if (m && !measured[+m[1]]) render(+m[1], true); }));
-  let pend = 0; const soon = () => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; sync(); }); };
-  if (stage) new MutationObserver(soon).observe(stage, { attributes: true, attributeFilter: ["style"] });
-  const tw = $(".ba-thumbs");
-  if (tw) new MutationObserver(() => { const a = $(".ba-thumb.is-active"); if (a) render(num(a)); }).observe(tw, { attributes: true, attributeFilter: ["class"], subtree: true });
-  new MutationObserver(() => showPct(pct == null ? 0 : pct)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-
-  /* three steps (formal Arabic) */
-  const S = [["Send your photo", "أرسل صورتك", "Share it on WhatsApp with a short note.", "أرسلها عبر واتساب مع ملاحظة موجزة."], ["Tell me what you need", "حدّد ما تحتاجه", "Enhancement, restoration, color correction or compositing.", "معالجة أو ترميم أو تصحيح ألوان أو دمج."], ["Get the final result", "استلم النتيجة النهائية", "A polished file, ready to use.", "ملف متقن جاهز للاستخدام."]];
-  const steps = document.createElement("ol"); steps.className = "tm-steps";
-  steps.innerHTML = S.map((x, i) => `<li class="tm-step" style="--i:${i}"><span class="tm-sn">${i + 1}</span><div><div class="tm-st-t" ${tx(x[0], x[1])}>${tt(x[0], x[1])}</div><div class="tm-st-d" ${tx(x[2], x[3])}>${tt(x[2], x[3])}</div></div></li>`).join("");
-  panel.after(steps); if (cta) { cta.classList.add("ba-cta"); steps.after(cta); }
-  if ("IntersectionObserver" in window) { const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { steps.classList.add("in"); io.disconnect(); } }, { threshold: 0.4 }); io.observe(steps); } else steps.classList.add("in");
-
-  /* Keep CTA in normal flow under steps — no glide translate (it was covering the button). */
-  if (cta && lay) {
-    cta.classList.add("ba-cta");
-    /* ensure button is the last child of ba-copy and fully visible */
-    if (cta.parentElement !== lay || lay.lastElementChild !== cta) lay.appendChild(cta);
-    cta.style.opacity = "";
-    cta.style.visibility = "visible";
-    cta.style.pointerEvents = "auto";
-  }
-}
-
-/* the chosen language lives in the URL (?lang=ar) so it can be shared and indexed */
-new MutationObserver(() => { try { const u = new URL(location.href); u.searchParams.set("lang", ar() ? "ar" : "en"); history.replaceState(null, "", u); } catch (_) {} })
-  .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    "use strict";
+    const IDX = [1, 3, 6, 10],
+        fmt = s => {
+            s = Math.max(0, Math.round(s));
+            return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        };
+    const rtl = () => document.documentElement.dir === "rtl" || document.documentElement.lang === "ar";
+    let btn = null,
+        cap = null,
+        foot = null,
+        bars = [],
+        sm = [0, 0, 0, 0],
+        raf = 0,
+        started = false;
+    const T = () => window.__tmTracks,
+        M = () => window.__tmMusic;
+    const label = () => {
+        const t = T();
+        return t ? t.tracks[t.cur()].label : "T1";
+    };
+    const setProgress = () => {
+        if (!cap) return;
+        const m = M(),
+            el = m && m.el && m.el();
+        const d = el && isFinite(el.duration) ? el.duration : 0,
+            c = el ? el.currentTime : 0;
+        cap.querySelector(".rgm-r").textContent = d ? "−" + fmt(d - c) : "−:−−";
+        cap.style.setProperty("--p", d ? Math.min(1, c / d).toFixed(4) : 0);
+    };
+    const texts = () => {
+        if (!btn) return;
+        const m = M(),
+            on = !!(m && m.playing),
+            a = rtl();
+        const tx = on ? (a ? "إيقاف الموسيقى" : "Pause music") : (a ? "تشغيل الموسيقى" : "Play music");
+        btn.setAttribute("aria-label", tx);
+        btn.title = tx;
+        cap.querySelector(".rgm-n").textContent = label();
+    };
+    const paint = () => {
+        raf = 0;
+        const m = M();
+        if (!btn || !m) return;
+        const ball = btn.querySelector(".rgm-ball");
+        if (m.playing && m.data) {
+            const f = m.data,
+                L = m.beat || 0,
+                s = (f[6] + f[8] + f[10]) / 765,
+                c = (f[16] + f[20] + f[24]) / 765;
+            bars.forEach((b, k) => {
+                const o = f[IDX[k]] / 255;
+                sm[k] += (Math.max(.3, Math.min(1, .5 + 2.2 * (o - .35))) - sm[k]) * (o > sm[k] ? .5 : .15);
+                b.style.transform = "scaleY(" + sm[k].toFixed(3) + ")";
+            });
+            ball.style.setProperty("--beat", L.toFixed(3));
+            ball.style.setProperty("--sway", Math.max(-7, Math.min(7, 10 * (s - .35) + 6 * (L - .2))).toFixed(2));
+            ball.style.setProperty("--spin", Math.max(-5, Math.min(5, 8 * (c - .3) + 5 * (s - .35))).toFixed(2));
+        }
+        setProgress();
+        if (m.playing) raf = requestAnimationFrame(paint);
+    };
+    const state = () => {
+        if (!btn) return;
+        const m = M(),
+            on = !!(m && m.playing),
+            ball = btn.querySelector(".rgm-ball");
+        if (on) started = true;
+        ball.classList.toggle("is-live", on);
+        btn.classList.toggle("rgm-paused", !on && started);
+        if (!on) {
+            ["--beat", "--sway", "--spin"].forEach(p => ball.style.removeProperty(p));
+            bars.forEach(b => {
+                b.style.transform = "";
+            });
+        }
+        foot.classList.toggle("rgm-on", started);
+        texts();
+        setProgress();
+        if (on && !raf) raf = requestAnimationFrame(paint);
+    };
+    const build = () => {
+        const row = document.querySelector(".rg-act-row");
+        if (!row) return false;
+        if (row.querySelector(".rgm")) return true;
+        foot = row.parentNode;
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rg-b rgm";
+        btn.innerHTML = '<span class="rgm-sc" aria-hidden="true"><span class="music-mini rgm-ball"><span class="mm-phones"><i class="mm-band"></i><i class="mm-cup mm-l"></i><i class="mm-cup mm-r"></i><i class="mm-led mm-led-l"></i><i class="mm-led mm-led-r"></i></span><span class="mm-eq"><i></i><i></i><i></i><i></i></span></span></span>';
+        bars = [...btn.querySelectorAll(".mm-eq i")];
+        cap = document.createElement("div");
+        cap.className = "rgm-cap";
+        cap.setAttribute("aria-hidden", "true");
+        cap.innerHTML = '<b class="rgm-n">T1</b><span class="rgm-bar"><i></i></span><span class="rgm-r">−:−−</span>';
+        row.appendChild(btn);
+        foot.appendChild(cap);
+        btn.addEventListener("click", e => {
+            e.stopPropagation();
+            const m = M(),
+                t = T();
+            if (!m || typeof m.play !== "function") return;
+            if (m.playing)(m.stop || m.pause)();
+            else m.play(t ? t.tracks[t.cur()].src : undefined);
+        });
+        texts();
+        state();
+        return true;
+    };
+    document.addEventListener("tm-music", state);
+    document.addEventListener("tm-track", () => {
+        texts();
+        setProgress();
+    });
+    document.addEventListener("tm-lang", texts);
+    new MutationObserver(texts).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["lang", "dir"]
+    });
+    let n = 0;
+    const poll = setInterval(() => {
+        if (build() || ++n > 120) clearInterval(poll);
+    }, 250);
 })();

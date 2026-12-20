@@ -1,0 +1,26 @@
+# قائمة الحذف المتفق عليها — 2026-12-20
+
+## 1) صور JPG المكررة — 71 ملف، ~18.5 ميجا
+كل ملف له توأم WebP بنفس المقاس، والكود يجرب WebP أولاً. التفاصيل في:
+`JPG_DUPLICATES_TO_DELETE.md`
+- `images/l1–l30.jpg` (30)
+- `images/project1–15.jpg` (15)
+- `images/pm1–pm8.jpg` (8)
+- `images/ba1–ba9-before.jpg` + `images/ba1–ba9-after.jpg` (18)
+
+## 2) Page Flight كله — 18 ملف، ~1 ميجا
+- مجلد `flight/` كله (16 ملف): 11 صورة أقسام `00_hero` حتى `10_contact.webp` + `rider.webp` + `flight.json` + مجلد `flight/ar/` (صورتان + `flight.json`)
+- `page-flight.js` (36 KB)
+- `page-flight.css` (504 بايت)
+- إزالة الإشارتين من `index.html` و `ar.html`:
+  - سطر 63: `<link rel="stylesheet" href="page-flight.css?v=2" ...>`
+  - سطر 752: `"page-flight.js?v=12"` من قائمة `var L=[...]`
+
+## ما لا يُحذف
+- زر السهم `#scrollOrbit` في `index.html` / `ar.html` سطر 743 — يبقى، وهو بيشتغل سكرول ناعم عادي من `script.js` (سطور 219-223).
+- دخلة الصفحة `tm-intro.js` — دي حاجة تانية، لا تُمس.
+
+## الأمان
+كل الملفات دي محفوظة في النسخة الاحتياطية عند Muse:
+`tiamo-portfolio-original-backup/original-main.zip` (545 ملف)
+لو أي حذف طلع غلط، نرجع الملف من النسخة الاحتياطية.
