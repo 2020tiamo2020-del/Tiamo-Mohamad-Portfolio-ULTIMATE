@@ -14,12 +14,14 @@
 #     motion, nav-dock and journey after mangle-only regeneration.
 #   * CSS is minified with clean-css.
 #   * ONLY the pairs listed in VERIFIED_PAIRS are regenerated.
-#     A full-run test on 2026-12-20 proved why: script.min.js contains
-#     live code that script.js does NOT (cursor follower: tmc-on /
+#     A full-run test on 2026-12-20 proved why: script.min.js contained
+#     live code that script.js did NOT (cursor follower: tmc-on /
 #     tmc-down / document.elementFromPoint, plus a music/veil block).
-#     Regenerating script.min.js from script.js would silently delete
-#     that code. Until a pair has been synced and AST-verified like
-#     motion/nav-dock/journey were, the script SKIPS it and warns.
+#     That pair was synced the same way as motion/nav-dock (source
+#     promoted from the live .min, AST-verified 0 losses) and added to
+#     the whitelist on 2026-12-20 — see SCRIPT_SYNC_REPORT.md.
+#     Until a pair has been synced and AST-verified, the script SKIPS
+#     it and warns.
 #   * Every regenerated JS is written to a temp file first and checked
 #     with `node --check`. If the check fails, the old .min is NOT
 #     overwritten and the script stops immediately.
@@ -51,7 +53,7 @@ fail=0
 # Pairs whose source and .min were synced and AST-verified on 2026-12-20.
 # Do NOT add a pair here until its source has been synced from its .min
 # (or vice versa) and an AST literal/property check shows 0 losses.
-VERIFIED_PAIRS="motion nav-dock journey"
+VERIFIED_PAIRS="motion nav-dock journey script"
 printf '%-28s %10s %10s %10s\n' "file" "source" "old .min" "new .min"
 printf '%-28s %10s %10s %10s\n' "----" "------" "--------" "--------"
 

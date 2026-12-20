@@ -1,2652 +1,2297 @@
-/* ---------- Always start at the top: typed URL, shared link, #hash link (e.g. ...#work), reload, back (no stray restored position) ---------- */
-if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+/* SYNCED 2026-12-20: source regenerated from the live script.min.js — the .min was newer than the source (cursor follower + music/veil). Do not edit the .min directly; edit this file and run tools/build-min.sh. */
+"scrollRestoration" in history && (history.scrollRestoration = "manual");
 {
-  const goTop = () => {
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  };
-  const hadHash = !!location.hash;
-  const gate = document.getElementById("enterGate");
-  const gateUp = () => !!(gate && gate.isConnected);
-  goTop();
-  // the browser can jump to a #hash target after this script ran (on DOMContentLoaded / load) - undo it
-  document.addEventListener("DOMContentLoaded", () => { if (hadHash || gateUp()) goTop(); });
-  addEventListener("load", () => {
-    if (hadHash || gateUp()) goTop();
-    [150, 500, 1200].forEach(ms => setTimeout(() => { if (gateUp()) goTop(); }, ms));
-  });
-  // and once more right as the visitor enters, so the page always opens from its first screen
-  if (gate) ["click", "keydown"].forEach(t => gate.addEventListener(t, goTop, true));
-  addEventListener("pageshow", e => { if (e.persisted) goTop(); });
-}
-
-(() => {
-"use strict";
-
-/* Remove any leftover theme toggle from older builds */
-document.getElementById("themeBtn")?.remove();
-document.querySelectorAll(".theme-btn").forEach(el => el.remove());
-
-/* ---------- Helpers ---------- */
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } }
-};
-const reduceMotion = false; // animations always run, regardless of the OS "reduce motion" setting
-const isArabic = () => document.documentElement.lang === "ar";
-
-/* ---------- Toast notifications ---------- */
-const toastHost = document.getElementById("toastHost");
-const showToast = (title, msg = "", type = "info", ms = 3400) => {
-  if (!toastHost) return;
-  const el = document.createElement("div");
-  el.className = "toast toast-" + type;
-  el.setAttribute("role", "status");
-  const icons = { info: "✦", success: "✓", theme: "◐", welcome: "✦" };
-  el.innerHTML = `<span class="toast-icon" aria-hidden="true">${icons[type] || "✦"}</span>
-    <div class="toast-body"><div class="toast-title">${title}</div>${msg ? `<div class="toast-msg">${msg}</div>` : ""}</div>`;
-  toastHost.appendChild(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show")));
-  setTimeout(() => {
-    el.classList.remove("show");
-    setTimeout(() => el.remove(), 400);
-  }, ms);
-};
-// Expose for outer IIFEs (visitor counter, etc.)
-window.showToast = showToast;
-window.__tiamoStore = store;
-window.__isArabic = isArabic;
-
-
-/* ---------- UI click sound (language toggle) — audio/lang.mp3
-   Expect a short soft tech chime (0.2–0.4s). Same file, two rates:
-   EN = slightly brighter, AR = slightly deeper. ---------- */
-let _langAudio = null;
-let _langLast = 0;
-const playUiSound = (kind = "toggle", opts = {}) => {
-  try {
-    const now = performance.now();
-    if (now - _langLast < 160) return;
-    _langLast = now;
-    if (!_langAudio) {
-      _langAudio = new Audio("audio/lang.mp3");
-      _langAudio.preload = "auto";
-    }
-    const a = _langAudio;
-    a.pause();
-    a.currentTime = 0;
-    const to = (opts && opts.to) || kind;
-    if (to === "ar") {
-      a.playbackRate = 0.88;
-      a.volume = 0.42;
-    } else if (to === "en") {
-      a.playbackRate = 1.12;
-      a.volume = 0.4;
-    } else {
-      a.playbackRate = 1;
-      a.volume = 0.4;
-    }
-    const p = a.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
-  } catch (_) {}
-};
-window.playUiSound = playUiSound;
-
-
-/* ---------- Language ---------- */
-const WA_TEXT = {
-  en: "Hello Tiamo 👋 I found your portfolio and I'd like to discuss a creative project.",
-  ar: "مرحبًا تيامو 👋 وجدت ملف أعمالك وأريد مناقشة مشروع إبداعي."
-};
-const UI = {
-  en: { lang: "Switch to Arabic", menu: "Menu", down: "Scroll to bottom", up: "Scroll to top", slide: n => `Go to slide ${n}`, prev: "Previous", next: "Next" },
-  ar: { lang: "التبديل إلى الإنجليزية", menu: "القائمة", down: "انتقل لأسفل الصفحة", up: "انتقل لأعلى الصفحة", slide: n => `اذهب إلى الشريحة ${n}`, prev: "السابق", next: "التالي" }
-};
-const langBtn = document.getElementById("langBtn");
-const menuBtn = document.getElementById("menuBtn");
-const nav = document.getElementById("nav");
-
-const setLanguage = lang => {
-  lang = lang === "ar" ? "ar" : "en";
-  const t = UI[lang];
-
-  /* ---- lock viewport position across AR/EN height changes ---- */
-  const y0 = window.scrollY || document.documentElement.scrollTop || 0;
-  const probeY = (document.querySelector(".site-header")?.offsetHeight || 68) + Math.min(90, innerHeight * 0.1);
-  const sectionIds = ["about","services","work","creation","beforeafter","contact"];
-  let pinId = "home", pinOffset = 0;
-  if (y0 >= 40) {
-    for (const id of sectionIds) {
-      const el = document.getElementById(id);
-      if (!el) continue;
-      const top = el.getBoundingClientRect().top;
-      if (top <= probeY) pinId = id;
-    }
-    const pinEl = pinId === "home" ? null : document.getElementById(pinId);
-    if (pinEl) pinOffset = y0 - (pinEl.getBoundingClientRect().top + y0);
-  }
-  window.__langScrollLock = true;
-
-  const restoreScroll = (immediate) => {
-    let target = y0;
-    if (pinId === "home" && y0 < 40) target = 0;
-    else {
-      const el = pinId === "home" ? null : document.getElementById(pinId);
-      if (el) {
-        const abs = el.getBoundingClientRect().top + (window.scrollY || 0);
-        target = Math.max(0, abs + pinOffset);
-      }
-    }
-    const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    target = Math.max(0, Math.min(Math.round(target), max));
-    try {
-      if (window.__lenis && typeof window.__lenis.scrollTo === "function") {
-        window.__lenis.scrollTo(target, { immediate: !!immediate, duration: immediate ? 0 : 0.01 });
-      } else {
-        window.scrollTo({ top: target, left: 0, behavior: "instant" in document.documentElement.style ? "instant" : "auto" });
-      }
-    } catch (_) {
-      window.scrollTo(0, target);
-    }
-  };
-
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  document.querySelectorAll("[data-en]").forEach(el => {
-    const v = el.getAttribute(lang === "ar" ? "data-ar" : "data-en");
-    if (v !== null) el.innerHTML = v;
-  });
-  if (langBtn) { langBtn.textContent = lang === "ar" ? "EN" : "AR"; langBtn.setAttribute("aria-label", t.lang); }
-  menuBtn?.setAttribute("aria-label", t.menu);
-  document.querySelectorAll(".arrow.prev").forEach(b => b.setAttribute("aria-label", t.prev));
-  document.querySelectorAll(".arrow.next").forEach(b => b.setAttribute("aria-label", t.next));
-  document.querySelectorAll(".dots button").forEach((b, i) => b.setAttribute("aria-label", t.slide(+b.dataset.n || i + 1)));
-  document.querySelectorAll('a[href*="wa.me/"]').forEach(a => {
-    const base = a.href.split("?")[0];
-    a.href = `${base}?text=${encodeURIComponent(WA_TEXT[lang])}`;
-  });
-  store.set("tiamo-lang", lang);
-
-  /* restore immediately + after layout/fonts/lenis settle */
-  restoreScroll(true);
-  requestAnimationFrame(() => {
-    restoreScroll(true);
-    try { window.__lenis && window.__lenis.resize && window.__lenis.resize(); } catch (_) {}
-    restoreScroll(true);
-  });
-  [50, 120, 280, 500].forEach(ms => setTimeout(() => {
-    try { window.__lenis && window.__lenis.resize && window.__lenis.resize(); } catch (_) {}
-    restoreScroll(true);
-    try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {}
-    if (ms >= 500) window.__langScrollLock = false;
-  }, ms));
-
-  updateScrollOrbit(true);
-  if (window.__langToastReady) {
-    playUiSound("lang", { to: lang });
-    showToast(
-      lang === "ar" ? "العربية" : "English",
-      lang === "ar" ? "تم التبديل إلى اللغة العربية" : "Switched to English",
-      "success", 2600
-    );
-  }
-  if (typeof window.__restaggerHero === "function") window.__restaggerHero();
-};
-
-/* ---------- Smart scroll orb ---------- */
-const scrollOrbit = document.getElementById("scrollOrbit");
-let orbitUp = null, ticking = false;
-const pageProgress = () => {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  return max > 0 ? scrollY / max : 0;
-};
-function updateScrollOrbit(force = false) {
-  if (!scrollOrbit) return;
-  const up = pageProgress() > 0.5;               // second half of the page -> "go to top"
-  if (!force && up === orbitUp) return;          // touch the DOM only when the state changes
-  orbitUp = up;
-  scrollOrbit.classList.toggle("is-up", up);
-  const core = scrollOrbit.querySelector(".scroll-orbit-core");
-  const label = scrollOrbit.querySelector(".scroll-orbit-label");
-  if (core) core.textContent = up ? "⌃" : "⌄";
-  scrollOrbit.setAttribute("aria-label", UI[isArabic() ? "ar" : "en"][up ? "up" : "down"]);
-  if (label) {
-    label.setAttribute("data-en", up ? "TOP" : "DOWN");
-    label.setAttribute("data-ar", up ? "للأعلى" : "لأسفل");
-    label.textContent = label.getAttribute(isArabic() ? "data-ar" : "data-en");
-  }
-}
-scrollOrbit?.addEventListener("click", () => {
-  window.__scrollOrbitDir = orbitUp ? "up" : "down";
-  try { window.playScrollOrbitSound && window.playScrollOrbitSound(); } catch (_) {}
-  window.__tmJumpUntil = performance.now() + 2200;
-  window.scrollTo({ top: orbitUp ? 0 : document.documentElement.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
-});
-addEventListener("scroll", () => {
-  if (ticking) return;
-  ticking = true;
-  requestAnimationFrame(() => { updateScrollOrbit(); ticking = false; });
-}, { passive: true });
-addEventListener("resize", () => updateScrollOrbit());
-
-/* ---------- Mobile menu ---------- */
-const closeMenu = () => {
-  if (!nav?.classList.contains("open")) return;
-  nav.classList.remove("open");
-  menuBtn?.setAttribute("aria-expanded", "false");
-};
-menuBtn?.setAttribute("aria-expanded", "false");
-menuBtn?.addEventListener("click", () => {
-  const open = nav?.classList.toggle("open");
-  menuBtn.setAttribute("aria-expanded", String(!!open));
-});
-nav?.querySelectorAll("a").forEach(a => a.addEventListener("click", closeMenu));
-
-/* UI sounds: toolbar click = audio/nav.mp3 | scroll orbit = audio/scroll.mp3 (trimmed whoosh)
-   Play immediately on gesture — no scheduled delay. Clone for reliable up/down overlap. ---------- */
-(() => {
-  let navSrc = null, scrollSrc = null;
-  let lastNav = 0, lastScroll = 0;
-
-  /* Scroll-orbit (up / down) sound LEVEL.
-     A normal <audio> element can never go above volume 1.0 (the old 0.4 / 0.48 were already close to the usable
-     range, so raising the number alone did nothing audible). The whoosh is therefore played through the Web Audio API,
-     which can amplify. SCROLL_SOUND_LEVEL = how many times louder than the previous version (3 = about +9.5 dB).
-     Change this single number to taste: 1 = exactly as before, 4 = very loud. A limiter prevents distortion. */
-  const SCROLL_SOUND_LEVEL = 3;
-  const SCROLL_BASE_VOL = { up: 0.48, down: 0.4 };   // the previous volumes
-  let wa = null;   // { ctx, buf, out }
-
-  const initWebAudio = () => {
-    if (wa || location.protocol === "file:") return;   // opened from disk: browsers block decoding, plain <audio> fallback is used
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ctx = new AC();
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20;
-      limiter.attack.value = 0.002; limiter.release.value = 0.12;
-      limiter.connect(ctx.destination);
-      wa = { ctx, buf: null, out: limiter };
-      fetch("audio/scroll.mp3")
-        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject()))
-        .then(ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }))
-        .then(buf => { if (wa) wa.buf = buf; })
-        .catch(() => { /* fall back to <audio> */ });
-    } catch (_) { wa = null; }
-  };
-
-  const playScrollBoosted = (dir) => {
-    if (!wa || !wa.buf) return false;
-    try {
-      if (wa.ctx.state === "suspended") wa.ctx.resume();
-      const src = wa.ctx.createBufferSource();
-      src.buffer = wa.buf;
-      src.playbackRate.value = dir === "up" ? 1.12 : 0.88;
-      const g = wa.ctx.createGain();
-      g.gain.value = SCROLL_BASE_VOL[dir] * SCROLL_SOUND_LEVEL;
-      src.connect(g); g.connect(wa.out);
-      src.start(0);
-      return true;
-    } catch (_) { return false; }
-  };
-
-  const play = (kind) => {
-    try {
-      const now = performance.now();
-      if (kind === "nav") {
-        if (now - lastNav < 90) return;
-        lastNav = now;
-        if (!navSrc) {
-          navSrc = new Audio("audio/nav.mp3");
-          navSrc.preload = "auto";
-        }
-        const a = navSrc.cloneNode();
-        a.volume = 0.5;
-        a.playbackRate = 1;
-        const p = a.play();
-        if (p && p.catch) p.catch(() => {});
-        return;
-      }
-      // scroll whoosh (up = slightly brighter/faster, down = deeper)
-      if (now - lastScroll < 100) return;
-      lastScroll = now;
-      if (!scrollSrc) {
-        scrollSrc = new Audio("audio/scroll.mp3");
-        scrollSrc.preload = "auto";
-      }
-      const dir = window.__scrollOrbitDir === "up" ? "up" : "down";
-      if (!wa) initWebAudio();              // safety net if the first-touch preload never ran
-      if (playScrollBoosted(dir)) return;   // amplified path (Web Audio)
-      const a = scrollSrc.cloneNode();      // fallback: plain <audio> at the loudest value it allows
-      a.playbackRate = dir === "up" ? 1.12 : 0.88;
-      a.volume = Math.min(1, SCROLL_BASE_VOL[dir] * SCROLL_SOUND_LEVEL);
-      const p = a.play();
-      if (p && p.catch) p.catch(() => {});
-    } catch (_) {}
-  };
-
-  window.playNavSound = () => play("nav");
-  window.playScrollOrbitSound = () => play("scroll");
-
-  // Preload after first user gesture so first click is instant
-  const warm = () => {
-    try { initWebAudio(); if (wa && wa.ctx.state === "suspended") wa.ctx.resume(); } catch (_) {}
-    try {
-      if (!navSrc) { navSrc = new Audio("audio/nav.mp3"); navSrc.preload = "auto"; navSrc.load(); }
-      if (!scrollSrc) { scrollSrc = new Audio("audio/scroll.mp3"); scrollSrc.preload = "auto"; scrollSrc.load(); }
-    } catch (_) {}
-    document.removeEventListener("pointerdown", warm, true);
-  };
-  document.addEventListener("pointerdown", warm, true);
-})();
-
-/* Fill About + Before/After so the next section never peeks in the first frame */
-(() => {
-  const headerH = () => {
-    const h = document.querySelector(".site-header");
-    return (h ? h.getBoundingClientRect().height : 68) + 28;
-  };
-  const fillSection = (id) => {
-    const sec = document.getElementById(id);
-    if (!sec || matchMedia("(max-width:900px)").matches) {
-      if (sec) sec.style.paddingBottom = "";
-      return;
-    }
-    // temporarily clear forced pad to measure content
-    const prev = sec.style.paddingBottom;
-    sec.style.paddingBottom = "0px";
-    const top = sec.getBoundingClientRect().top + scrollY;
-    const contentBottom = top + sec.offsetHeight; // without extra pad
-    const needBottom = scrollY + innerHeight; // absolute Y of viewport bottom when section top is pinned
-    // When pinned: scrollY ≈ top - headerH → viewport bottom ≈ top - headerH + innerHeight
-    const targetEnd = top - headerH() + innerHeight;
-    let pad = Math.ceil(targetEnd - contentBottom + 8);
-    pad = Math.max(80, Math.min(pad, Math.floor(innerHeight * 0.55)));
-    sec.style.paddingBottom = pad + "px";
-  };
-  const run = () => {
-    fillSection("about");
-    // Before & After keeps its own compact bottom spacing (CSS) - no forced fill any more
-  };
-  window.__fillAboutBA = run;
-  if (document.readyState === "complete") setTimeout(run, 50);
-  else addEventListener("load", () => setTimeout(run, 50));
-  addEventListener("resize", () => {
-    clearTimeout(window.__fillAboutBA_t);
-    window.__fillAboutBA_t = setTimeout(run, 120);
-  });
-})();
-
-/* Smart section scroll — equal title gap under nav; full-frame About / BA / Services */
-(() => {
-  const headerPad = () => {
-    const h = document.querySelector(".site-header");
-    // header + consistent gap so all section titles align under the bar
-    return (h ? h.getBoundingClientRect().height : 68) + 28;
-  };
-  const scrollYTo = (y) => {
-    const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    const top = Math.max(0, Math.min(Math.round(y), max));
-    if (Math.abs(top - (window.scrollY || 0)) > innerHeight * 0.9) window.__tmJumpUntil = performance.now() + 1500;   /* a menu jump flies past sections: they must not play their scroll sounds */
-    if (window.__lenis && typeof window.__lenis.scrollTo === "function") {
-      window.__lenis.scrollTo(top, { duration: 1.15, immediate: false });
-    } else {
-      scrollTo({ top, behavior: "smooth" });
-    }
-  };
-  const absTop = (el) => el.getBoundingClientRect().top + scrollY;
-
-  // Prefer kicker so "01 / ABOUT" lines up the same on every section
-  const frameUnderHeader = (sec) => {
-    if (!sec) return;
-    const kicker = sec.querySelector(".section-kicker");
-    const heading = sec.querySelector(".section-heading-scroll") || sec.querySelector(".section-title") || sec.querySelector("h2");
-    const target = kicker || heading || sec;
-    scrollYTo(absTop(target) - headerPad());
-  };
-
-  const frameServices = () => {
-    const sec = document.getElementById("services");
-    if (!sec) return;
-    if (typeof window.__frameServices === "function" && document.getElementById("sv")) return window.__frameServices();   /* new Services scene: land with it pinned under the header */
-    try { window.__servicesReset && window.__servicesReset(); } catch (_) {}
-    /* Pin section so "02 / SERVICES" + title sit just under the nav — never under it */
-    const kicker = sec.querySelector(".section-kicker") || sec.querySelector(".section-heading-scroll") || sec;
-    scrollYTo(absTop(kicker) - headerPad());
-    setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 400);
-  };
-
-  const frameBeforeAfter = () => {
-    const sec = document.getElementById("beforeafter");
-    if (!sec) return;
-    try { window.__fillAboutBA && window.__fillAboutBA(); } catch (_) {}
-    // Pin to the highest content (kicker or viewer) so the gallery is never clipped by the header
-    const kicker = sec.querySelector(".section-kicker");
-    const viewer = sec.querySelector(".ba-viewer") || sec.querySelector(".ba-layout");
-    let topY = absTop(kicker || sec);
-    if (viewer) topY = Math.min(topY, absTop(viewer));
-    scrollYTo(topY - headerPad() - 8);
-  };
-
-  const frameAbout = () => {
-    const sec = document.getElementById("about");
-    if (!sec) return;
-    try { window.__fillAboutBA && window.__fillAboutBA(); } catch (_) {}
-    if (typeof window.__frameAbout === "function" && window.__frameAbout()) return;   /* pinned About: land where the two cards have met */
-    const kicker = sec.querySelector(".section-kicker");
-    // Sit a bit lower under the bar (user request)
-    scrollYTo(absTop(kicker || sec) - headerPad() - 40);
-  };
-
-  const frameContact = () => {
-    /* Contact is the last section: land with the Contact card where the framing script in index.html put it
-       (scroll-margin-top = --contact-snap), no longer on Find Me (which is now pinned and has Brief after it) */
-    const sec = document.getElementById("contact");
-    if (!sec) return;
-    const smt = parseFloat(getComputedStyle(sec).scrollMarginTop) || 0;
-    const sp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    scrollYTo(Math.max(0, absTop(sec) - smt - sp));
-    setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 400);
-  };
-
-  const frameSection = (id) => {
-    if (id === "findme" && typeof window.__frameFindMe === "function" && window.__frameFindMe()) return;   /* pinned Find Me: land with the cards fully open */
-    if (id === "about") return frameAbout();
-    if (id === "services") return frameServices();
-    if (id === "beforeafter") return frameBeforeAfter();
-    if (id === "contact") return frameContact();
-    if (id === "brief" || id === "process") { const b = document.getElementById(id); if (b) { scrollYTo(absTop(b) + 2); setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 400); } return; }   /* pinned Start a Project scene: land on its first frame */
-    if (id === "cinema") { const c = document.getElementById("cinema"); if (c) { scrollYTo(absTop(c) + 2); setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 400); } return; }
-    if (id === "home") { scrollYTo(0); setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 350); return; }
-    if (id === "work" && typeof window.__frameWork === "function" && document.getElementById("ws")) return window.__frameWork();   /* new Work stage: land with the stage pinned under the header */
-    const el = document.getElementById(id);
-    if (!el) return;
-    frameUnderHeader(el);
-    setTimeout(() => { try { window.__updateActiveNav && window.__updateActiveNav(); } catch (_) {} }, 400);
-  };
-
-  window.__frameSection = frameSection;   /* the side rail (story.js) calls the very same function */
-  document.querySelectorAll("#nav a[href^='#']").forEach(a => {
-    a.addEventListener("click", e => {
-      const id = (a.getAttribute("href") || "").replace(/^#/, "");
-      if (!id || (!document.getElementById(id) && id !== "home")) return;
-      e.preventDefault();
-      try { window.playNavSound && window.playNavSound(); } catch (_) {}
-      history.pushState(null, "", "#" + id);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setTimeout(() => frameSection(id), 30);
-        });
-      });
-    }, true);
-  });
-})();
-
-
-addEventListener("scroll", closeMenu, { passive: true });
-document.addEventListener("click", e => {
-  if (!nav?.contains(e.target) && !menuBtn?.contains(e.target)) closeMenu();
-});
-
-/* ---------- Reveal on scroll ---------- */
-const revealEls = document.querySelectorAll(".reveal");
-if ("IntersectionObserver" in window) {
-  const ro = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add("visible"); ro.unobserve(e.target); }
-  }), { threshold: 0.12 });
-  revealEls.forEach(e => ro.observe(e));
-} else {
-  revealEls.forEach(e => e.classList.add("visible"));
-}
-
-const aboutPhoto = document.querySelector(".about-photo"), aboutSec = document.getElementById("about");
-/* About photo + text are now driven by about-fx.js */
-
-/* ---------- Missing assets: logo fallback + friendly placeholders ---------- */
-document.querySelectorAll(".logo-img").forEach(img => {
-  img.addEventListener("error", () => {
-    const mark = document.createElement("span");
-    mark.className = "logo-mark";
-    mark.textContent = "TM";
-    img.replaceWith(mark);
-  }, { once: true });
-});
-document.querySelectorAll(".slides img").forEach(img => {
-  img.addEventListener("error", () => img.closest("figure")?.classList.add("is-missing"), { once: true });
-});
-
-/* ---------- Sliders ---------- */
-document.querySelectorAll(".slider").forEach(slider => {
-  const track = slider.querySelector(".slides");
-  let slides = [...slider.querySelectorAll(".slides>figure")];
-  const prev = slider.querySelector(".prev"), next = slider.querySelector(".next"), dots = slider.querySelector(".dots");
-  if (!track || !slides.length) return;
-
-  let index = 0, hoverPaused = false, touchPaused = false, inView = true, timer = null;
-  // Blurred slide backdrops (CSS --media-bg) are only assigned while the slider is within ~1 viewport,
-  // so off-screen gallery images (pm1/pm8/project1/...) are not downloaded with the page.
-  let bgNear = !("IntersectionObserver" in window);
-  // Reel sliders (real <video> clips) do NOT use the fixed timer: each clip plays for its own length, then the "Reel previews" block below moves on
-  const delay = slider.classList.contains("video-slider") && slider.querySelector("video") ? 2147000000 : (+slider.dataset.delay || 4000);
-  const canPlay = () => !reduceMotion && slides.length > 1 && inView && !hoverPaused && !touchPaused && !document.hidden;
-
-  slider.setAttribute("role", "region");
-  slider.setAttribute("aria-roledescription", "carousel");
-  slider.tabIndex = 0;
-
-  const setBg = (slide, on) => {
-    if (!on || !bgNear) { slide.style.removeProperty("--media-bg"); return; }
-    const media = slide.querySelector("img");
-    const src = media ? (media.currentSrc || media.src || "") : "";
-    if (src) slide.style.setProperty("--media-bg", `url("${src.replace(/"/g, "%22")}")`);
-  };
-
-  const render = () => {
-    const near = i => i === index || i === (index + 1) % slides.length || i === (index - 1 + slides.length) % slides.length;
-    slides.forEach((slide, i) => {
-      const active = i === index;
-      slide.classList.toggle("is-active", active);
-      slide.toggleAttribute("inert", !active);          // hidden slides can't take focus
-      slide.setAttribute("aria-hidden", String(!active));
-      setBg(slide, near(i));                            // blurred backdrop only for visible + neighbours
-      // 3D carousel placement: signed shortest distance from the active slide (read by style.css)
-      const n = slides.length;
-      let off = i - index;
-      if (off > n / 2) off -= n; else if (off < -n / 2) off += n;
-      const c = Math.max(-2, Math.min(2, off));
-      slide.style.setProperty("--o", c);
-      slide.style.setProperty("--a", Math.abs(c));
-      slide.style.setProperty("--v", Math.abs(c) <= 1 ? 1 : 0);
-    });
-    dots?.querySelectorAll("button").forEach((d, i) => {
-      d.classList.toggle("active", i === index);
-      i === index ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current");
-    });
-  };
-
-  const stop = () => { clearInterval(timer); timer = null; };
-  const play = () => { stop(); if (canPlay()) timer = setInterval(() => { if (canPlay()) go(index + 1); }, delay); };
-
-  function go(n, manual = false) {
-    index = (n + slides.length) % slides.length;
-    track.style.transform = `translate3d(${-index * 100}%,0,0)`;
-    render();
-    if (manual) play();
-  }
-
-  const buildDots = () => {
-    if (!dots) return;
-    dots.textContent = "";
-    slides.forEach((_, i) => {
-      const d = document.createElement("button");
-      d.type = "button";
-      d.dataset.n = i + 1;
-      d.setAttribute("aria-label", UI[isArabic() ? "ar" : "en"].slide(i + 1));
-      d.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); go(i, true); });
-      dots.appendChild(d);
-    });
-  };
-  buildDots();
-
-  // New files discovered at run time (see "Gallery auto-slots") are added to the track, then this refreshes the slider
-  slider.addEventListener("tm:refresh", () => {
-    const current = slides[index];
-    slides = [...slider.querySelectorAll(".slides>figure")];
-    index = Math.max(0, slides.indexOf(current));
-    buildDots();
-    go(index);
-  });
-
-  prev?.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); go(index - 1, true); });
-  next?.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); go(index + 1, true); });
-
-  // Click on the tilted side cards (outer edges of the stage) to move to them
-  slider.addEventListener("click", e => {
-    if (slides.length < 2 || e.target.closest("a,button,.dots")) return;
-    const r = slider.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-    if (x < 0.15) go(index - 1, true); else if (x > 0.85) go(index + 1, true);
-  });
-
-  // Hover pause only for real mouse pointers (touch devices emit fake mouseenter events)
-  slider.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hoverPaused = true; play(); } });
-  slider.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hoverPaused = false; play(); } });
-  slider.addEventListener("focusin", () => { hoverPaused = true; play(); });
-  slider.addEventListener("focusout", () => { hoverPaused = false; play(); });
-
-  // Keyboard: ← → move between slides (direction-aware is unnecessary: slider is always LTR)
-  slider.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight") { e.preventDefault(); go(index + 1, true); }
-    if (e.key === "ArrowLeft")  { e.preventDefault(); go(index - 1, true); }
-  });
-
-  // Touch swipe: horizontal gestures only, so vertical page scroll never changes slides
-  let tx = null, ty = null;
-  slider.addEventListener("touchstart", e => {
-    tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; touchPaused = true;
-  }, { passive: true });
-  slider.addEventListener("touchend", e => {
-    if (tx !== null) {
-      const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) go(index + (dx < 0 ? 1 : -1), true);
-    }
-    tx = ty = null; touchPaused = false; play();
-  }, { passive: true });
-  slider.addEventListener("touchcancel", () => { tx = ty = null; touchPaused = false; play(); }, { passive: true });
-
-  // Don't animate offscreen sliders or hidden tabs
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(es => { inView = es[0].isIntersecting; play(); }, { threshold: 0.2 }).observe(slider);
-    // Assign the blurred backdrops only when the slider is within ~1 viewport (rootMargin 100% = one viewport).
-    new IntersectionObserver(es => {
-      const on = es.some(e => e.isIntersecting);
-      if (on === bgNear) return;
-      bgNear = on;
-      render();
-    }, { rootMargin: "100% 0px" }).observe(slider);
-  }
-  document.addEventListener("visibilitychange", play);
-
-  go(0);
-  play();
-});
-
-/* ---------- Lightbox (gallery nav like AI Creation) ---------- */
-const lightbox = document.getElementById("mediaLightbox");
-const image = document.getElementById("lightboxImage");
-const closeBtn = document.querySelector(".lightbox-close");
-const lbPrev = document.querySelector(".lightbox-prev");
-const lbNext = document.querySelector(".lightbox-next");
-const lbCount = document.getElementById("lightboxCount");
-let lastTrigger = null;
-let lbItems = [];
-let lbIndex = 0;
-
-let _openSoundAt = 0;
-const playOpenSound = () => {
-  try {
-    const now = performance.now();
-    if (now - _openSoundAt < 280) return; // prevent rapid double-fire
-    _openSoundAt = now;
-    if (!window.__openAudio) {
-      window.__openAudio = new Audio("audio/open.mp3");
-      window.__openAudio.preload = "auto";
-      window.__openAudio.volume = 0.55;
-    }
-    const a = window.__openAudio;
-    a.pause();
-    a.currentTime = 0;
-    const p = a.play();
-    if (p && p.catch) p.catch(() => {});
-  } catch (_) {}
-};
-window.playOpenSound = playOpenSound;
-
-const closeLightbox = () => {
-  if (!lightbox?.classList.contains("open")) return;
-  lightbox.classList.remove("open");
-  lightbox.setAttribute("aria-hidden", "true");
-  document.body.classList.remove("lightbox-open");
-  image?.removeAttribute("src");
-  if (lbCount) lbCount.textContent = "";
-  lastTrigger?.focus?.();
-  lastTrigger = null;
-  lbItems = [];
-  lbIndex = 0;
-};
-
-const showLb = (i, withSound = false) => {
-  if (!lbItems.length || !image) return;
-  lbIndex = (i + lbItems.length) % lbItems.length;
-  const it = lbItems[lbIndex];
-  image.classList.add("lb-swap");
-  setTimeout(() => {
-    image.src = it.src;
-    image.alt = it.alt;
-    image.classList.remove("lb-swap");
-  }, 140);
-  if (lbCount) {
-    lbCount.textContent = String(lbIndex + 1).padStart(2, "0") + " / " + String(lbItems.length).padStart(2, "0");
-  }
-  if (withSound) playOpenSound();
-};
-
-const collectGallery = btn => {
-  const card = btn.closest(".gallery-card");
-  const scope = card || document.getElementById("work") || document;
-  const nodes = [...scope.querySelectorAll(".media-open")].filter(b => {
-    const s = b.dataset.full || b.querySelector("img")?.src;
-    return !!s;
-  });
-  return nodes.map(b => ({
-    src: b.dataset.full || b.querySelector("img")?.src,
-    alt: b.querySelector("img")?.alt || "Tiamo Mohamad artwork",
-    el: b
-  }));
-};
-
-const openImage = btn => {
-  const src = btn.dataset.full || btn.querySelector("img")?.src;
-  if (!src || !lightbox || !image) return;
-  // already open on this image → ignore (stops double handler)
-  if (lightbox.classList.contains("open") && lastTrigger === btn) return;
-  lastTrigger = btn;
-  lbItems = collectGallery(btn);
-  lbIndex = Math.max(0, lbItems.findIndex(it => it.el === btn || it.src === src));
-  if (lbIndex < 0) lbIndex = 0;
-  if (!lbItems.length) {
-    lbItems = [{ src, alt: btn.querySelector("img")?.alt || "Tiamo Mohamad artwork", el: btn }];
-    lbIndex = 0;
-  }
-  image.src = lbItems[lbIndex].src;
-  image.alt = lbItems[lbIndex].alt;
-  image.classList.remove("lb-swap");
-  if (lbCount) {
-    lbCount.textContent = String(lbIndex + 1).padStart(2, "0") + " / " + String(lbItems.length).padStart(2, "0");
-  }
-  const multi = lbItems.length > 1;
-  if (lbPrev) lbPrev.style.display = multi ? "" : "none";
-  if (lbNext) lbNext.style.display = multi ? "" : "none";
-  lightbox.classList.add("open");
-  lightbox.setAttribute("aria-hidden", "false");
-  document.body.classList.add("lightbox-open");
-  playOpenSound();
-  setTimeout(() => closeBtn?.focus(), 60);
-};
-
-// Event delegation so auto-slot images also open
-document.addEventListener("click", e => {
-  const btn = e.target.closest?.(".media-open");
-  if (!btn) return;
-  e.preventDefault();
-  e.stopPropagation();
-  openImage(btn);
-});
-
-lbPrev?.addEventListener("click", e => { e.stopPropagation(); showLb(lbIndex - 1, true); });
-lbNext?.addEventListener("click", e => { e.stopPropagation(); showLb(lbIndex + 1, true); });
-
-lightbox?.addEventListener("click", e => { if (e.target === lightbox) closeLightbox(); });
-closeBtn?.addEventListener("click", closeLightbox);
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { closeLightbox(); closeMenu(); }
-  if (!lightbox?.classList.contains("open")) return;
-  if (e.key === "ArrowRight") { e.preventDefault(); showLb(lbIndex + 1, true); }
-  if (e.key === "ArrowLeft") { e.preventDefault(); showLb(lbIndex - 1, true); }
-  if (e.key === "Tab") { e.preventDefault(); closeBtn?.focus(); }
-});
-
-// Swipe on lightbox (mobile)
-let lbTouchX = 0;
-lightbox?.addEventListener("touchstart", e => { lbTouchX = e.touches[0].clientX; }, { passive: true });
-lightbox?.addEventListener("touchend", e => {
-  if (!lightbox.classList.contains("open")) return;
-  const d = e.changedTouches[0].clientX - lbTouchX;
-  if (Math.abs(d) > 50) showLb(lbIndex + (d < 0 ? 1 : -1), true);
-}, { passive: true });
-
-/* ---------- Gallery auto-slots: up to 30 files per gallery, invisible until the file exists ----------
-   Just upload the picture into /images/ using the gallery's NAME + NUMBER and it appears by itself
-   (counter, dots and 3D carousel update automatically). Nothing is shown for numbers that do not exist.
-
-     Photo Manipulation       images/pm1.jpg ... images/pm30.jpg
-     Advertising & Design     images/project1.jpg ... images/project30.jpg
-
-   Accepted formats are listed in "exts" (jpg / png / webp). Cinematic Reels and VFX are video slides in index.html, not auto-slots.
-   The page looks a few numbers ahead (GAP) of the last file it finds, so keep numbers roughly consecutive.
-   REEL_LINKS below only applies to picture slides of the auto-slot galleries (none needs it right now); a slide without an entry opens the Facebook profile. ---------- */
-const GALLERY_AUTO = [
-  { card: 0, prefix: "images/pm",        exts: ["webp", "jpg", "png"],        alt: "Photo manipulation" },
-  // Cinematic Reels + VFX are explicit <video> slides in index.html now (folders Cinematic/ and VFX/) - no image probing for them.
-  { card: 2, prefix: "images/project",   exts: ["webp", "jpg", "png"],        alt: "Advertising project" }
-];
-const MAX_SLIDES = 30;          // per gallery
-const GAP = 4;                  // how many missing numbers in a row are tolerated
-const REEL_FALLBACK = "https://www.facebook.com/tiamo.mohamad/";
-const REEL_LINKS = {
-  // Optional: map an auto-slot picture to its reel, e.g.  "project3": "https://www.facebook.com/reel/XXXXXXXXXXXXXXX",
-};
-(() => {
-  const cards = [...document.querySelectorAll(".gallery-card")];
-  const numOf = src => { const m = /(\d*)\.[a-z0-9]+(?:\?.*)?$/i.exec(src || ""); return m && m[1] ? +m[1] : 0; };
-  const probe = url => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = url; });
-
-  const makeSlide = (cfg, hit) => {
-    const fig = document.createElement("figure");
-    const img = document.createElement("img");
-    img.src = hit.url; img.alt = cfg.alt + " " + hit.n; img.decoding = "async";
-    if (cfg.reel) {
-      const link = REEL_LINKS[cfg.prefix.split("/").pop() + hit.n] || REEL_FALLBACK;
-      fig.className = "video-frame";
-      const a = document.createElement("a");
-      a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("aria-label", "Watch reel " + hit.n);
-      const play = document.createElement("i"); play.textContent = "▶";
-      const strong = document.createElement("strong");
-      strong.dataset.en = "WATCH REEL"; strong.dataset.ar = "شاهد الريل"; strong.textContent = isArabic() ? "شاهد الريل" : "WATCH REEL";
-      a.append(img, play, strong); fig.appendChild(a);
-    } else {
-      const btn = document.createElement("button");
-      btn.className = "media-open"; btn.type = "button"; btn.dataset.full = hit.url; btn.setAttribute("aria-label", "Open photo");
-      btn.appendChild(img);
-      /* click handled by document delegation on .media-open */
-      fig.appendChild(btn);
-    }
-    return fig;
-  };
-
-  const discover = async cfg => {
-    const card = cards[cfg.card], slider = card && card.querySelector(".slider"), track = slider && slider.querySelector(".slides");
-    if (!track) return;
-    const figs = [...track.querySelectorAll(":scope > figure")];
-    const tried = new Set(figs.map(f => numOf(f.querySelector("img")?.getAttribute("src"))));
-    let total = figs.length, limit = Math.max(0, ...tried) + GAP;
-    const hits = [];
-    while (total < MAX_SLIDES) {
-      const batch = [];
-      for (let n = 1; n <= Math.min(limit, MAX_SLIDES); n++) if (!tried.has(n)) batch.push(n);
-      if (!batch.length) break;
-      batch.forEach(n => tried.add(n));
-      const res = await Promise.all(batch.map(async n => {
-        const ok = await Promise.all(cfg.exts.map(ext => probe(cfg.prefix + n + "." + ext)));
-        const k = ok.indexOf(true);
-        return k < 0 ? null : { n, url: cfg.prefix + n + "." + cfg.exts[k] };
-      }));
-      const found = res.filter(Boolean);
-      if (!found.length) break;
-      found.forEach(h => { if (total < MAX_SLIDES) { hits.push(h); total++; } });
-      limit = Math.max(limit, ...found.map(h => h.n)) + GAP;
-    }
-    if (!hits.length) return;
-    hits.sort((a, b) => a.n - b.n).forEach(hit => {                 // keep numeric order
-      const fig = makeSlide(cfg, hit);
-      const after = [...track.querySelectorAll(":scope > figure")].find(f => numOf(f.querySelector("img")?.getAttribute("src")) > hit.n);
-      after ? track.insertBefore(fig, after) : track.appendChild(fig);
-    });
-    slider.dispatchEvent(new Event("tm:refresh"));
-  };
-
-  const runAll = () => GALLERY_AUTO.forEach(cfg => { discover(cfg).catch(() => {}); });
-  const grid = document.querySelector(".gallery-grid");
-  if (grid && "IntersectionObserver" in window) {
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); runAll(); } }, { rootMargin: "200px 0px" });
-    io.observe(grid);
-  } else runAll();
-})();
-
-/* ---------- Cursor glow ---------- */
-const glow = document.querySelector(".cursor-glow");
-if (glow && matchMedia("(pointer:fine)").matches) {
-  let gx = 0, gy = 0, gf = false;
-  addEventListener("pointermove", e => {
-    gx = e.clientX; gy = e.clientY;
-    if (gf) return;
-    gf = true;
-    requestAnimationFrame(() => {
-      glow.style.transform = `translate(${gx}px,${gy}px) translate(-50%,-50%)`;
-      glow.style.opacity = "1";
-      gf = false;
-    });
-  }, { passive: true });
-}
-
-/* ---------- Particles ---------- */
-const canvas = document.getElementById("particles"), ctx = canvas?.getContext("2d");
-if (canvas && ctx && !reduceMotion) {
-  let p = [], lastW = 0, raf = 0, resizeT = 0, started = false;
-  const build = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
-    canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    p = Array.from({ length: Math.min(28, Math.floor(innerWidth / 40)) }, () => ({
-      x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-      r: Math.random() * 1.3 + .3, vx: (Math.random() - .5) * .18, vy: (Math.random() - .5) * .18
-    }));
-    lastW = innerWidth;
-  };
-  const draw = () => {
-    if (!started) return;
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    ctx.fillStyle = "rgba(181,140,255,.45)";
-    p.forEach(a => {
-      a.x += a.vx; a.y += a.vy;
-      if (a.x < 0 || a.x > innerWidth) a.vx *= -1;
-      if (a.y < 0 || a.y > innerHeight) a.vy *= -1;
-      ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
-    });
-    raf = requestAnimationFrame(draw);
-  };
-  const startParticles = () => {
-    if (started) return;
-    started = true;
-    build();
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(draw);
-  };
-  window.__startMainParticles = startParticles;
-  // If no enter gate (or already entered), start soon
-  if (!document.getElementById("enterGate") || !document.body.classList.contains("gate-locked")) {
-    // slight delay so first paint wins
-    setTimeout(startParticles, 120);
-  }
-  addEventListener("resize", () => {
-    clearTimeout(resizeT);
-    resizeT = setTimeout(() => { if (started && innerWidth !== lastW) build(); }, 150);
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) cancelAnimationFrame(raf);
-    else if (started) { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
-  });
-}
-
-/* ---------- About text entrance + title-first reveal (Services / Work) ---------- */
-{
-  const aboutSection = document.getElementById("about");
-  if (aboutSection) {
-    // same trigger as the photo, so text (from the left) and photo (from the right) meet together
-    aboutSection.classList.add("about-in");   /* About animation is handled by about-fx.js */
-  }
-  ["services", "work", "beforeafter"].forEach(id => {
-    const sec = document.getElementById(id);
-    const head = sec && sec.querySelector(".section-title, .ba-copy");
-    if (!sec || !head) return;
-    if (!("IntersectionObserver" in window)) { sec.classList.add("title-in"); return; }
-    const io = new IntersectionObserver(es => {
-      if (es.some(e => e.isIntersecting)) { sec.classList.add("title-in"); io.disconnect(); }
-    }, { rootMargin: "0px 0px -12% 0px", threshold: 0 });
-    io.observe(head);
-  });
-}
-
-/* ---------- Music orb: click the TM sphere to play / pause (loaded only on first click) ---------- */
-{
-  const orb = document.getElementById("tmOrb");
-  if (orb) {
-    const hint = document.querySelector(".core-hint");
-    const mini = document.getElementById("tmMini");
-    const eqBars = [...orb.querySelectorAll(".ico-eq i")];
-    const miniBars = mini ? [...mini.querySelectorAll(".mm-eq i")] : [];
-    const SRC = "audio/theme.mp3", VOL = 0.4;
-    const canFFT = /^https?:$/.test(location.protocol);   // analyser needs a same-origin (http/https) source
-    const BINS = [0, 2, 4, 7, 12], MINI_BINS = [1, 3, 6, 10];
-    const MSG = { en: { play: "Play music", pause: "Pause music" }, ar: { play: "تشغيل الموسيقى", pause: "إيقاف الموسيقى" } };
-    let audio = null, ctx = null, analyser = null, gain = null, data = null;
-    const M = window.__tmMusic = { playing: false, data: null, beat: 0 };   // read by the hero medallion (tm-intro.js)
-    let playing = false, token = 0, raf = 0, fadeT = 0, beatS = 0, avgB = 0, orbVisible = true, hinted = false;
-    const mean = new Float32Array(BINS.length + MINI_BINS.length).fill(0.5);   // per-bar running average (keeps bars lively on loud or quiet tracks)
-
-    const labels = () => {
-      const m = MSG[isArabic() ? "ar" : "en"];
-      orb.setAttribute("aria-label", playing ? m.pause : m.play);
-      if (mini) mini.setAttribute("aria-label", m.pause);
-    };
-    const syncMini = () => {
-      if (!mini) return;
-      const show = playing && !orbVisible;
-      mini.classList.toggle("show", show);
-      mini.tabIndex = show ? 0 : -1;
-    };
-    const hideHint = () => { hinted = true; hint && hint.classList.remove("show"); };
-    const setUI = on => {
-      playing = on; M.playing = on; if (!on) { M.beat = 0; M.data = null; }
-      orb.classList.toggle("is-playing", on);
-      orb.setAttribute("aria-pressed", on ? "true" : "false");
-      if (!on) {
-        orb.classList.remove("is-buffering");
-        orb.style.removeProperty("--beat"); orb.style.removeProperty("--sway"); orb.style.removeProperty("--spin");
-        if (mini) {
-          mini.classList.remove("is-live");
-          mini.style.removeProperty("--beat"); mini.style.removeProperty("--sway"); mini.style.removeProperty("--spin");
-        }
-        eqBars.concat(miniBars).forEach(b => (b.style.transform = ""));
-      }
-      const noFFT = on && !analyser;
-      orb.classList.toggle("no-fft", noFFT);
-      mini && mini.classList.toggle("no-fft", noFFT);
-      labels(); syncMini();
-      if (on) hideHint();
-    };
-
-    const ensureAudio = () => {
-      if (audio) return;
-      audio = new Audio();
-      audio.preload = "auto"; audio.loop = true; audio.src = SRC;
-      audio.setAttribute("playsinline", "");
-      audio.addEventListener("waiting", () => playing && orb.classList.add("is-buffering"));
-      audio.addEventListener("playing", () => orb.classList.remove("is-buffering"));
-      audio.addEventListener("error", () => { console.warn("Music file not found:", SRC); setUI(false); });
-    };
-    const ensureGraph = () => {
-      if (ctx || !canFFT) return;
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        ctx = new AC();
-        const src = ctx.createMediaElementSource(audio);
-        analyser = ctx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = 0.6; analyser.minDecibels = -90; analyser.maxDecibels = -6;
-        gain = ctx.createGain(); gain.gain.value = 0;
-        src.connect(analyser); analyser.connect(gain); gain.connect(ctx.destination);
-        data = new Uint8Array(analyser.frequencyBinCount);
-      } catch (e) { ctx = analyser = gain = data = null; }
-    };
-    const setLevel = (to, ms) => {
-      if (gain) {
-        const t = ctx.currentTime;
-        gain.gain.cancelScheduledValues(t);
-        gain.gain.setValueAtTime(gain.gain.value, t);
-        gain.gain.linearRampToValueAtTime(to, t + ms / 1000);
-      } else {
-        clearInterval(fadeT);
-        const from = audio.volume, steps = Math.max(1, Math.round(ms / 40));
-        let i = 0;
-        fadeT = setInterval(() => {
-          i++; audio.volume = Math.min(1, Math.max(0, from + (to - from) * i / steps));
-          if (i >= steps) clearInterval(fadeT);
-        }, 40);
-      }
-    };
-
-    const cur = new Float32Array(BINS.length + MINI_BINS.length).fill(0.3);   // smoothed bar heights (no flicker)
-    const tick = () => {
-      if (!playing || !analyser) return;
-      analyser.getByteFrequencyData(data);
-      const level = (bin, i, floor) => {               // relative to the bar's own recent average, then eased
-        const v = data[bin] / 255;
-        mean[i] += (v - mean[i]) * 0.04;
-        const target = Math.max(floor, Math.min(1, 0.5 + (v - mean[i]) * 2.4 + (v - 0.5) * 0.3));
-        cur[i] += (target - cur[i]) * (target > cur[i] ? 0.5 : 0.13);
-        return cur[i];
-      };
-      for (let k = 0; k < eqBars.length; k++) eqBars[k].style.transform = "scaleY(" + level(BINS[k], k, 0.24).toFixed(3) + ")";
-      const miniOn = mini && mini.classList.contains("show");
-      for (let k = 0; k < miniBars.length; k++) {
-        const s = level(MINI_BINS[k], BINS.length + k, 0.3);
-        if (miniOn) miniBars[k].style.transform = "scaleY(" + s.toFixed(3) + ")";
-      }
-      const bass = (data[0] + data[1] + data[2]) / (3 * 255);
-      const mid = (data[6] + data[8] + data[10]) / (3 * 255);
-      const high = (data[16] + data[20] + data[24]) / (3 * 255);
-      avgB = avgB < 0 ? bass : avgB + (bass - avgB) * 0.05;
-      const hit = Math.max(0, Math.min(1, (bass - avgB) * 4.5));
-      beatS = Math.max(hit, beatS * 0.88);                               // instant attack, quick release (v1 feel)
-      // elegant ↔ cheerful dance: sway + micro spin from mid/high, scaled by beat
-      const sway = (mid - 0.35) * 10 + (beatS - 0.2) * 6;
-      const spin = (high - 0.3) * 8 + (mid - 0.35) * 5;
-      const swayV = (Math.max(-7, Math.min(7, sway))).toFixed(2);
-      const spinV = (Math.max(-5, Math.min(5, spin))).toFixed(2);
-      const beatV = beatS.toFixed(3);
-      M.data = data; M.beat = beatS;
-      orb.style.setProperty("--beat", beatV);
-      orb.style.setProperty("--sway", swayV);
-      orb.style.setProperty("--spin", spinV);
-      if (mini && miniOn) {
-        mini.style.setProperty("--beat", beatV);
-        mini.style.setProperty("--sway", swayV);
-        mini.style.setProperty("--spin", spinV);
-        mini.classList.add("is-live");
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    const startViz = () => { avgB = -1; cancelAnimationFrame(raf); if (analyser) raf = requestAnimationFrame(tick); };
-
-    const start = async () => {
-      const my = ++token;
-      ensureAudio(); ensureGraph();
-      audio.volume = gain ? 1 : 0;
-      setUI(true);
-      try {
-        if (ctx && ctx.state === "suspended") await ctx.resume();
-        await audio.play();
-      } catch (e) { if (my === token) setUI(false); return; }
-      if (my !== token) return;
-      setLevel(VOL, 1400);
-      startViz();
-    };
-    const stop = (ms = 800) => {
-      const my = ++token;
-      setUI(false); cancelAnimationFrame(raf);
-      if (!audio) return;
-      setLevel(0, ms);
-      setTimeout(() => { if (token === my && audio) audio.pause(); }, ms + 60);
-    };
-    const toggle = () => (playing ? stop() : start());
-
-    orb.addEventListener("click", toggle);
-    orb.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-    });
-    mini && mini.addEventListener("click", () => stop());
-    document.addEventListener("visibilitychange", () => { if (document.hidden && playing) stop(600); });
-    new MutationObserver(labels).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(es => es.forEach(e => { orbVisible = e.isIntersecting; syncMini(); }), { threshold: 0.2 }).observe(orb);
-    }
-    // one-time "tap" hint: appears shortly after load, fades by itself, disappears on first click
-    if (hint) {
-      setTimeout(() => { if (!hinted && !playing) hint.classList.add("show"); }, 1600);
-      setTimeout(() => { if (!playing) hint.classList.remove("show"); }, 14000);
-    }
-    labels();
-  }
-}
-
-/* ---------- Init ---------- */
-const saved = store.get("tiamo-lang");
-const initial = saved === "ar" || saved === "en" ? saved : ((navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en");
-langBtn?.addEventListener("click", () => setLanguage(isArabic() ? "en" : "ar"));
-setLanguage(initial);
-updateScrollOrbit(true);
-})();
-
-
-/* ---------- Scroll-reactive section headings (Services / Selected Work) ----------
-   Velocity-driven: every frame we measure how far the page actually moved.
-   - scrolling down  -> heading is pushed UP and leads the cards
-   - scrolling up    -> the motion reverses
-   - scrolling stops -> velocity decays and the heading glides back to its place
-   Only the heading wrapper is transformed, so card hover effects stay independent. ---------- */
-(() => {
-  const items = ["services", "work", "beforeafter"]
-    .map(id => document.getElementById(id))
-    .filter(Boolean)
-    .map(section => ({ section, heading: section.querySelector(".section-heading-scroll"), current: 0, max: section.id === "beforeafter" ? 76 : 56 }))
-    .filter(item => item.heading);
-  if (!items.length) return;
-
-  const GAIN      = 2.0;     // px of shift per px of scroll speed (per frame)
-  const FOLLOW    = 0.22;    // how quickly the heading follows its target (0-1)
-  const DECAY     = 0.86;    // how quickly speed fades once scrolling stops
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-  let lastY = window.scrollY || 0;
-  let vel = 0;               // smoothed signed scroll speed (+ down, - up)
-  let raf = 0;
-
-  // 0..1 : how much of the section is on screen (fades the effect in/out at the edges)
-  const presence = rect => {
-    const vh = window.innerHeight || 800;
-    const visible = Math.min(rect.bottom, vh) - Math.max(rect.top, 0);
-    if (visible <= 0) return 0;
-    return clamp(visible / Math.min(rect.height || vh, vh * 0.6), 0, 1);
-  };
-
-  let lastT = 0;
-  const frame = now => {
-    const dt = clamp(lastT ? now - lastT : 16.7, 8, 50) / 16.7;   // frame-rate independent (60/90/120 Hz alike)
-    lastT = now;
-    const y = window.scrollY || 0;
-    const dy = (y - lastY) / dt;
-    lastY = y;
-
-    // blend the new movement in, otherwise let the old speed fade out
-    vel = Math.abs(dy) > 0.01 ? vel * 0.55 + dy * 0.45 : vel * Math.pow(DECAY, dt);
-    if (Math.abs(vel) < 0.02) vel = 0;
-
-    const follow = 1 - Math.pow(1 - FOLLOW, dt);
-    let moving = vel !== 0;
-    items.forEach(item => {
-      const p = presence(item.section.getBoundingClientRect());
-      const target = clamp(-vel * GAIN, -item.max, item.max) * p;   // down => negative => up
-      item.current += (target - item.current) * follow;
-      if (Math.abs(item.current) < 0.03 && target === 0) item.current = 0;
-      if (item.current !== 0) moving = true;
-      item.heading.style.setProperty("--tm-scroll-shift", item.current.toFixed(2) + "px");
-    });
-
-    if (moving) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
-  };
-
-  const kick = () => { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } };   // lastY is kept from the previous frame so the very first movement is measured
-
-  addEventListener("scroll", kick, { passive: true });
-  addEventListener("wheel", kick, { passive: true });
-  addEventListener("touchmove", kick, { passive: true });
-  addEventListener("resize", kick, { passive: true });
-  document.addEventListener("visibilitychange", () => { vel = 0; kick(); });
-})();
-
-/* ---------- Before / After (portrait) ----------
-   Works with placeholders until real images exist: images/ba1-before.jpg + ba1-after.jpg (also ba2, ba3).
-   Pairs whose files are missing are skipped; one valid pair = no thumbnails; 2+ = thumbnail switcher. ---------- */
-(() => {
-  const root = document.getElementById("beforeafter");
-  const stage = root && root.querySelector(".ba-stage");
-  if (!stage) return;
-  const card = root.querySelector(".ba-card");
-  const range = stage.querySelector(".ba-range");
-  const tagB = stage.querySelector(".ba-tag-before");
-  const tagA = stage.querySelector(".ba-tag-after");
-  const imgB = stage.querySelector(".ba-img-before");
-  const imgA = stage.querySelector(".ba-img-after");
-  const thumbsWrap = root.querySelector(".ba-thumbs");
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-  let p = 50, sweepRaf = 0, touched = false, dragging = false;
-
-  const setP = v => {
-    p = clamp(v, 0, 100);
-    stage.style.setProperty("--p", p.toFixed(2));
-    range.value = Math.round(p);
-    tagB.classList.toggle("is-off", p < 16);
-    tagA.classList.toggle("is-off", p > 84);
-  };
-
-  /* auto-sweep: glides through the given positions, then stops where the last one is */
-  const stopSweep = () => { if (sweepRaf) { cancelAnimationFrame(sweepRaf); sweepRaf = 0; } };
-  const sweep = (path, seg = 850) => {
-    stopSweep();
-    let i = 0, from = p, start = performance.now();
-    const step = now => {
-      const t = clamp((now - start) / seg, 0, 1);
-      setP(from + (path[i] - from) * ease(t));
-      if (t >= 1) {
-        i++;
-        if (i >= path.length) { sweepRaf = 0; return; }
-        from = path[i - 1];
-        start = now;
-      }
-      sweepRaf = requestAnimationFrame(step);
-    };
-    sweepRaf = requestAnimationFrame(step);
-  };
-
-  const markTouched = () => {
-    if (!touched) { touched = true; stage.classList.add("touched"); }
-    if (typeof scrubRaf !== "undefined" && scrubRaf) { cancelAnimationFrame(scrubRaf); scrubRaf = 0; }
-    stopSweep();
-  };
-
-  /* pointer: drag anywhere on the frame; vertical swipes still scroll the page (touch-action: pan-y) */
-  const fromEvent = e => {
-    const r = stage.getBoundingClientRect();
-    setP(((e.clientX - r.left) / r.width) * 100);
-  };
-  stage.addEventListener("pointerdown", e => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    markTouched();
-    dragging = true;
-    stage.classList.add("is-dragging");
-    if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (_) {} }
-    if (e.pointerType === "mouse") fromEvent(e);
-  });
-  stage.addEventListener("pointermove", e => { if (dragging) fromEvent(e); });
-  const endDrag = () => { dragging = false; stage.classList.remove("is-dragging"); };
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => stage.addEventListener(n, endDrag));
-
-  /* keyboard / assistive tech via the hidden range input */
-  range.addEventListener("input", () => { markTouched(); setP(+range.value); });
-  range.addEventListener("keydown", e => {
-    const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key];
-    if (step) { e.preventDefault(); markTouched(); setP(p + step); }
-    else if (e.key === "Home") { e.preventDefault(); markTouched(); setP(0); }
-    else if (e.key === "End") { e.preventDefault(); markTouched(); setP(100); }
-  });
-
-  /* soft 3D tilt (mouse only) */
-  if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
-    card.addEventListener("pointermove", e => {
-      if (e.pointerType !== "mouse" || dragging) return;
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - .5;
-      const y = (e.clientY - r.top) / r.height - .5;
-      card.classList.add("is-tilting");
-      card.style.setProperty("--ry", (x * 7).toFixed(2) + "deg");
-      card.style.setProperty("--rx", (-y * 6).toFixed(2) + "deg");
-    });
-    card.addEventListener("pointerleave", () => {
-      card.classList.remove("is-tilting");
-      card.style.setProperty("--rx", "0deg");
-      card.style.setProperty("--ry", "0deg");
-    });
-  }
-
-  /* scroll-linked reveal: while the frame travels up the screen the line glides from BEFORE (right edge)
-     to AFTER, settling at 50%. Fully reversible with scrolling; ends for good at the first touch/drag/key. */
-  let scrubTarget = 100, scrubRaf = 0;
-  const scrubProgress = () => {
-    const r = stage.getBoundingClientRect();
-    const vh = window.innerHeight || 800;
-    const start = vh * 0.96;                      // frame top at the bottom edge  -> 0
-    const end = (vh - r.height) / 2;              // frame centred                 -> 1
-    return clamp((start - r.top) / Math.max(1, start - end), 0, 1);
-  };
-  const scrubTo = t => (t < 0.55 ? 100 - 84 * ease(t / 0.55) : 16 + 34 * ease((t - 0.55) / 0.45));
-  const scrubStep = () => {
-    scrubRaf = 0;
-    if (touched) return;
-    const d = scrubTarget - p;
-    if (Math.abs(d) < 0.08) { setP(scrubTarget); return; }
-    setP(p + d * 0.16);
-    scrubRaf = requestAnimationFrame(scrubStep);
-  };
-  const onScrub = () => {
-    if (touched) return;
-    scrubTarget = scrubTo(scrubProgress());
-    if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubStep);
-  };
-  addEventListener("scroll", onScrub, { passive: true });
-  addEventListener("resize", onScrub, { passive: true });
-
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(es => {
-      if (es.some(e => e.isIntersecting)) { io.disconnect(); stage.classList.add("is-in"); }
-    }, { threshold: .35 });
-    io.observe(stage);
-  } else { stage.classList.add("is-in"); }
-
-  /* images: use only pairs whose two files really exist; otherwise keep the elegant placeholders */
-  const probe = src => {
-    if (!src) return Promise.resolve(false);
-    const viaImage = () => new Promise(res => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = src; });
-    if (!("fetch" in window) || location.protocol === "file:") return viaImage();
-    return fetch(src, { method: "HEAD" }).then(r => r.ok, viaImage);   // HEAD: checks the file without downloading it
-  };
-  const thumbs = thumbsWrap ? Array.from(thumbsWrap.querySelectorAll(".ba-thumb")) : [];
-  let current = null, busy = false;
-
-  const apply = pair => {
-    imgB.src = pair.before;
-    imgA.src = pair.after;
-    stage.classList.add("has-img");
-    thumbs.forEach(t => t.classList.toggle("is-active", t === pair.el));
-    current = pair;
-    if (typeof updatePager === "function") updatePager();
-    if (typeof centerActive === "function") centerActive(!!thumbsWrap && thumbsWrap.classList.contains("is-settled"));
-  };
-  const switchTo = pair => {
-    if (busy || pair === current) return;
-    busy = true;
-    stage.classList.add("is-switching");
-    stage.classList.remove("has-img");
-    setTimeout(() => {
-      apply(pair);
-      requestAnimationFrame(() => {
-        stage.classList.remove("is-switching");
-        markTouched();
-        sweep([55, 28, 50], 720);
-        busy = false;
-      });
-    }, 260);
-  };
-
-  const BA_MAX = 30, BA_GAP = 4, BA_EXTS = ["webp", "jpg", "png"];
-  const ok = [];
-  const baNum = el => +((/ba(\d+)-before/.exec(el.dataset.before || "") || [])[1]) || 0;
-  const pad2 = n => String(n).padStart(2, "0");
-  const arUI = () => document.documentElement.lang === "ar";
-
-  /* pager: ‹ 05 / 20 › */
-  let pager = null, pgPrev = null, pgNext = null, pgNum = null;
-  if (thumbsWrap) {
-    pager = document.createElement("div");
-    pager.className = "ba-pager";
-    pager.setAttribute("role", "group");
-    pgPrev = document.createElement("button"); pgPrev.type = "button"; pgPrev.className = "ba-pg-btn"; pgPrev.textContent = "‹";
-    pgNext = document.createElement("button"); pgNext.type = "button"; pgNext.className = "ba-pg-btn"; pgNext.textContent = "›";
-    pgNum = document.createElement("span"); pgNum.className = "ba-pg-num";
-    pager.append(pgPrev, pgNum, pgNext);
-    thumbsWrap.after(pager);
-  }
-  const ordered = () => (thumbsWrap ? [...thumbsWrap.querySelectorAll(".ba-thumb")].map(el => el._pair).filter(Boolean) : []);
-  const pagerLabels = () => {
-    if (!pager) return;
-    pager.setAttribute("aria-label", arUI() ? "التنقل بين الصور" : "Browse pairs");
-    pgPrev.setAttribute("aria-label", arUI() ? "السابق" : "Previous pair");
-    pgNext.setAttribute("aria-label", arUI() ? "التالي" : "Next pair");
-  };
-  const updatePager = () => {
-    if (!pager) return;
-    const list = ordered(), i = Math.max(0, list.indexOf(current));
-    pager.classList.toggle("show", list.length > 1);
-    pgNum.innerHTML = "<b>" + pad2(i + 1) + "</b> / " + pad2(list.length);
-  };
-  const stepPair = d => {
-    const list = ordered();
-    if (list.length < 2) return;
-    const i = Math.max(0, list.indexOf(current));
-    switchTo(list[(i + d + list.length) % list.length]);
-  };
-  if (pager) {
-    pgPrev.addEventListener("click", () => stepPair(-1));
-    pgNext.addEventListener("click", () => stepPair(1));
-    pagerLabels();
-    new MutationObserver(pagerLabels).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  }
-
-  /* film strip: one row of thumbnails; with many pairs it scrolls (drag, swipe, pager) and keeps the active pair centred */
-  const centerActive = smooth => {
-    if (!thumbsWrap || !current) return;
-    const el = current.el, w = thumbsWrap;
-    const left = el.offsetLeft - (w.clientWidth - el.offsetWidth) / 2;
-    if (w.scrollWidth > w.clientWidth + 2) w.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
-  };
-  const layoutStrip = () => {
-    if (!thumbsWrap) return;
-    thumbsWrap.classList.toggle("is-scroll", thumbsWrap.scrollWidth > thumbsWrap.clientWidth + 2);
-  };
-
-  /* thumbnails load lazily (when the strip is near the screen): optional images/ba5-thumb.jpg, otherwise the "after" photo */
-  let thumbsNear = false;
-  const paint = async el => {
-    const pair = el._pair;
-    if (!pair || el.style.backgroundImage) return;
-    const base = pair.after.replace(/-after\.[a-z0-9]+$/i, "-thumb");
-    const t = await firstOf(base, ["webp", "jpg"]);         // optional tiny thumbnail: images/ba5-thumb.webp/.jpg
-    if (!el.style.backgroundImage) el.style.backgroundImage = `url("${t || pair.after}")`;
-  };
-  const register = pair => {                              // a pair whose two files really exist
-    pair.el._pair = pair;
-    pair.el.addEventListener("click", () => switchTo(pair));
-    ok.push(pair);
-    if (thumbsWrap) {
-      if (ok.length > 1) thumbsWrap.classList.add("has-many");
-      pair.el.style.setProperty("--i", Math.min(ok.length - 1, 14));
-      layoutStrip(); updatePager();
-      if (thumbsNear) paint(pair.el);
-    }
-  };
-  if (thumbsWrap) {
-    const settle = () => setTimeout(() => thumbsWrap.classList.add("is-settled"), 900 + 45 * 30);
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver(es => {
-        if (!es.some(e => e.isIntersecting)) return;
-        io.disconnect(); thumbsNear = true;
-        thumbsWrap.querySelectorAll(".ba-thumb").forEach(paint);
-        thumbsWrap.classList.add("is-in"); settle();
-      }, { rootMargin: "120px 0px", threshold: 0 });
-      io.observe(thumbsWrap);
-    } else { thumbsNear = true; thumbsWrap.classList.add("is-in"); settle(); }
-    if ("ResizeObserver" in window) {
-      let lastW = 0;
-      new ResizeObserver(() => { const w = thumbsWrap.clientWidth; if (w && w !== lastW) { lastW = w; layoutStrip(); centerActive(false); } }).observe(thumbsWrap);
-    }
-    /* mouse drag to scroll the strip (touch uses native swipe) */
-    let drag = null, moved = false;
-    thumbsWrap.addEventListener("pointerdown", e => {
-      if (e.pointerType !== "mouse" || e.button !== 0 || !thumbsWrap.classList.contains("is-scroll")) return;
-      drag = { x: e.clientX, left: thumbsWrap.scrollLeft }; moved = false;
-    });
-    addEventListener("pointermove", e => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x;
-      if (Math.abs(dx) > 5) { moved = true; thumbsWrap.classList.add("is-dragging"); }
-      if (moved) thumbsWrap.scrollLeft = drag.left - dx;
-    });
-    const endDrag = () => { if (!drag) return; drag = null; thumbsWrap.classList.remove("is-dragging"); setTimeout(() => { moved = false; }, 0); };
-    addEventListener("pointerup", endDrag); addEventListener("pointercancel", endDrag);
-    thumbsWrap.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
-  }
-
-  const firstOf = async (base, exts) => {                 // first existing file among the allowed extensions
-    const hits = await Promise.all(exts.map(x => probe(base + "." + x)));
-    const k = hits.indexOf(true);
-    return k < 0 ? "" : base + "." + exts[k];
-  };
-
-  (async () => {
-    /* pairs declared in index.html: checked all at once, so the counter shows the full number straight away.
-       WebP is preferred when it exists; the declared jpg stays as the fallback. */
-    const checkPair = async el => {
-      const bBase = el.dataset.before.replace(/\.[a-z0-9]+$/i, ""), aBase = el.dataset.after.replace(/\.[a-z0-9]+$/i, "");
-      let before = await firstOf(bBase, ["webp"]), after = before ? await firstOf(aBase, ["webp"]) : "";
-      if (!before || !after) { before = await firstOf(bBase, ["jpg", "png"]); after = before ? await firstOf(aBase, ["jpg", "png"]) : ""; }
-      return { el, before, after };
-    };
-    const checks = await Promise.all(thumbs.slice().map(checkPair));
-    checks.forEach(({ el, before, after }) => { if (before && after) register({ el, before, after }); else el.remove(); });
-    if (ok.length) apply(ok[0]);                          // show the first pair right away
-
-    /* auto pairs: images/ba5-before.jpg + images/ba5-after.jpg ... up to ba30. Nothing is shown for numbers that do not exist. */
-    if (!thumbsWrap) return;
-    const tried = new Set(thumbs.map(baNum).filter(Boolean));
-    let limit = Math.max(0, ...tried) + BA_GAP;
-    while (ok.length < BA_MAX) {
-      const batch = [];
-      for (let n = 1; n <= Math.min(limit, BA_MAX); n++) if (!tried.has(n)) batch.push(n);
-      if (!batch.length) break;
-      batch.forEach(n => tried.add(n));
-      const res = await Promise.all(batch.map(async n => {
-        const before = await firstOf("images/ba" + n + "-before", BA_EXTS);
-        const after = before ? await firstOf("images/ba" + n + "-after", BA_EXTS) : "";
-        return before && after ? { n, before, after } : null;
-      }));
-      const found = res.filter(Boolean).sort((a, b) => a.n - b.n);
-      if (!found.length) break;
-      found.forEach(h => {
-        if (ok.length >= BA_MAX) return;
-        const el = document.createElement("button");
-        el.className = "ba-thumb"; el.type = "button";
-        el.dataset.before = h.before; el.dataset.after = h.after;
-        el.setAttribute("aria-label", "Before and after " + h.n);
-        const next = [...thumbsWrap.querySelectorAll(".ba-thumb")].find(t => baNum(t) > h.n);
-        next ? thumbsWrap.insertBefore(el, next) : thumbsWrap.appendChild(el);
-        thumbs.push(el);
-        const pair = { el, before: h.before, after: h.after };
-        const wasEmpty = !ok.length;
-        register(pair);
-        if (wasEmpty) apply(pair);
-      });
-      limit = Math.max(limit, ...found.map(h => h.n)) + BA_GAP;
-    }
-  })();
-
-  scrubTarget = scrubTo(scrubProgress());
-  setP(scrubTarget);
-})();
-
-/* ---------- Work carousel: adaptive frames + glass reflection ----------
-   Additive layer on top of the existing 3D slider (arrows, dots, swipe, autoplay, lightbox are untouched).
-   - Each frame takes the exact proportions of its own image, so there are no empty bars inside the frame.
-   - The stage gets a soft floor light, a mirrored reflection under the active frame and a "03 / 08" counter.
-   If anything is missing (image not loaded yet), the original fixed layout stays in place for that slide. ---------- */
-(() => {
-  const pad2 = n => String(n).padStart(2, "0");
-  document.querySelectorAll(".gallery-card .slider").forEach(slider => {
-    const track = slider.querySelector(".slides");
-    let figs = track ? [...track.querySelectorAll(":scope > figure")] : [];
-    if (!figs.length) return;
-
-    const mk = cls => { const d = document.createElement("div"); d.className = cls; d.setAttribute("aria-hidden", "true"); return d; };
-    const floor = mk("stage-floor"), refl = mk("stage-reflect"), count = mk("stage-count");
-    refl.appendChild(document.createElement("i"));
-    slider.insertBefore(floor, track); slider.insertBefore(refl, track);
-    /* Counter lives in the card header so title + bar sit together above the media (less empty black) */
-    const gHead = slider.closest(".gallery-card")?.querySelector(".gallery-head");
-    if (gHead) gHead.appendChild(count); else slider.insertBefore(count, track);
-
-    const geo = new Map();                       // figure -> {left, top, w, h, iw, ih}
-    const imgOf = f => f.querySelector("img, video");
-    const ratioOf = f => {
-      const im = imgOf(f); if (!im) return 0;
-      if (im.tagName === "VIDEO") return im.videoWidth > 0 ? im.videoWidth / im.videoHeight : (+im.dataset.ratio || 0);   // clip size, or the expected ratio until it loads
-      return im.naturalWidth > 0 && im.naturalHeight > 0 ? im.naturalWidth / im.naturalHeight : 0;
-    };
-    const waitFor = f => { const im = imgOf(f); if (!im) return; if (im.tagName === "VIDEO") im.addEventListener("loadedmetadata", layout, { once: true }); else if (!im.complete) im.addEventListener("load", layout, { once: true }); };
-
-    const layout = () => {
-      const W = slider.clientWidth, H = slider.clientHeight;
-      if (!W) return; /* height may be 0 before first fit — still compute from width */
-      /* Fit each frame; slider height follows the ACTIVE slide only (no leftover black) */
-      const topPad = 8;
-      const reflectMax = 40;
-      let ready = 0;
-      const baseW = slider.clientWidth || W;
-      figs.forEach(f => {
-        const r = ratioOf(f); if (!r) return;
-        const im0 = imgOf(f), p = (parseFloat(getComputedStyle(f).paddingLeft) || 0) + (im0 ? parseFloat(getComputedStyle(im0).paddingLeft) || 0 : 0);
-        const maxW = baseW * (r >= 1 ? 0.90 : 0.78);
-        let iw = maxW - 2 * p, ih = iw / r;
-        const maxIh = (window.innerWidth <= 560 ? 420 : window.innerWidth <= 900 ? 460 : 520);
-        if (ih > maxIh) { ih = maxIh; iw = ih * r; }
-        const w = iw + 2 * p, h = ih + 2 * p;
-        const top = topPad;
-        const need = topPad + h + Math.min(reflectMax, Math.max(24, ih * 0.18)) + 8;
-        geo.set(f, { left: (baseW - w) / 2, top, w, h, iw, ih, p, need });
-        f.style.setProperty("--fw", w.toFixed(1) + "px");
-        f.style.setProperty("--fh", h.toFixed(1) + "px");
-        f.style.setProperty("--ft", top.toFixed(1) + "px");
-        ready++;
-      });
-      if (ready) slider.classList.add("is-adaptive", "is-fit");
-      sync(true);
-    };
-
-    let lastActive = null, swapTimer = 0;
-    const sync = instant => {
-      const i = Math.max(0, figs.findIndex(f => f.classList.contains("is-active")));
-      const f = figs[i], g = geo.get(f);
-      count.innerHTML = '<div class="sc-pill"><b>' + pad2(i + 1) + '</b><i class="sc-rail">' +
-        figs.map((_, k) => '<u' + (k === i ? ' class="on"' : '') + '></u>').join("") +
-        '</i><span>' + pad2(figs.length) + '</span></div>';
-      if (!g) return;
-      /* height tracks the active frame — smooth via CSS transition */
-      if (g.need) slider.style.height = Math.round(g.need) + "px";
-      const apply = () => {
-        const W = slider.clientWidth, H = slider.clientHeight || g.need || 300;
-        const bottom = g.top + g.h - g.p;
-        const rh = Math.max(0, Math.min(g.ih * 0.22, H - bottom - 8, 40));
-        const im = imgOf(f), src = im ? (im.tagName === "VIDEO" ? (im.dataset.frame || "") : (im.currentSrc || im.src)) : "";
-        slider.style.setProperty("--rx", (g.left + g.p).toFixed(1) + "px");
-        slider.style.setProperty("--ry", (bottom + 4).toFixed(1) + "px");
-        slider.style.setProperty("--rw", g.iw.toFixed(1) + "px");
-        slider.style.setProperty("--rh", rh.toFixed(1) + "px");
-        slider.style.setProperty("--ih", g.ih.toFixed(1) + "px");
-        slider.style.setProperty("--fcx", (W / 2).toFixed(1) + "px");
-        slider.style.setProperty("--fb", bottom.toFixed(1) + "px");
-        slider.style.setProperty("--rimg", src ? 'url("' + src.replace(/"/g, "%22") + '")' : "none");
-      };
-      if (instant || lastActive === null) { apply(); slider.classList.add("stage-on"); }
-      else if (lastActive !== f) {
-        slider.classList.remove("stage-on"); clearTimeout(swapTimer);
-        swapTimer = setTimeout(() => { apply(); slider.classList.add("stage-on"); }, 280);
-      }
-      lastActive = f;
-    };
-
-    figs.forEach(waitFor);
-    slider.addEventListener("tm:refresh", () => {          // new slides were added by the auto-slot discovery
-      figs = [...track.querySelectorAll(":scope > figure")];
-      figs.forEach(waitFor);
-      layout();
-    });
-    new MutationObserver(() => sync(false)).observe(track, { attributes: true, subtree: true, attributeFilter: ["class"] });
-    if ("ResizeObserver" in window) new ResizeObserver(layout).observe(slider); else addEventListener("resize", layout);
-    layout();
-  });
-})();
-
-
-/* ---------- Services: vertical 3D wheel (desktop). The cards keep their own content, glass look and hover;
-   phones and small tablets keep the normal grid. Autoplay is driven by the progress line (CSS) - it pauses on hover,
-   keyboard focus, while the section is off-screen and in hidden tabs. ---------- */
-(() => {
-  const sec = document.getElementById("services");
-  const grid = sec && sec.querySelector(".service-grid");
-  if (!grid) return;
-  const cards = [...grid.querySelectorAll(":scope > article")];
-  const N = cards.length;
-  if (N < 3) return;
-  const mq = matchMedia("all");   // wheel on every screen size (phones get a phone-sized layout via CSS)
-  const TXT = {
-    en: { region: "Services", prev: "Previous service", next: "Next service", dot: n => "Service " + n },
-    ar: { region: "الخدمات", prev: "الخدمة السابقة", next: "الخدمة التالية", dot: n => "الخدمة " + n }
-  };
-  let index = 0, hover = false, focus = false, inView = false, drag = null, moved = false, tch = null;
-
-  cards.forEach(c => { const b = document.createElement("i"); b.className = "wh-bar"; b.setAttribute("aria-hidden", "true"); c.appendChild(b); });
-
-  const rail = document.createElement("div");
-  rail.className = "wheel-rail";
-  const mk = (cls, txt) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; return b; };
-  const up = mk("wheel-arrow", "▲"), down = mk("wheel-arrow", "▼");
-  const ticks = cards.map((_, i) => { const t = mk("wheel-tick", ""); t.addEventListener("click", () => go(i)); return t; });
-  rail.append(up, ...ticks, down);
-  grid.appendChild(rail);
-
-  const labels = () => {
-    const t = TXT[document.documentElement.lang === "ar" ? "ar" : "en"];
-    grid.setAttribute("aria-label", t.region);
-    up.setAttribute("aria-label", t.prev); down.setAttribute("aria-label", t.next);
-    ticks.forEach((b, i) => b.setAttribute("aria-label", t.dot(i + 1)));
-  };
-  const modeAttrs = () => {
-    if (mq.matches) { grid.tabIndex = 0; grid.setAttribute("role", "region"); grid.setAttribute("aria-roledescription", "carousel"); }
-    else { grid.removeAttribute("tabindex"); grid.removeAttribute("role"); grid.removeAttribute("aria-roledescription"); }
-  };
-  const syncPause = () => grid.classList.toggle("is-paused", !(mq.matches && inView && !hover && !focus && !document.hidden && !drag && !tch));
-
-  const render = () => {
-    cards.forEach((card, i) => {
-      let off = i - index;                                   // signed shortest distance to the centre card
-      if (off > N / 2) off -= N; else if (off < -N / 2) off += N;
-      const c = Math.max(-3, Math.min(3, off));
-      card.style.setProperty("--o", c);
-      card.style.setProperty("--a", Math.min(2, Math.abs(c)));
-      card.classList.toggle("is-far", Math.abs(c) > 2.1);
-      card.classList.toggle("is-active", i === index);
-      i === index ? card.setAttribute("aria-current", "true") : card.removeAttribute("aria-current");
-    });
-    ticks.forEach((t, i) => t.classList.toggle("active", i === index));
-  };
-  function go(n) { index = ((n % N) + N) % N; render(); }
-  window.__servicesGo = go;
-  window.__servicesReset = () => go(0);
-
-  cards.forEach((card, i) => card.addEventListener("click", () => { if (mq.matches && !moved && i !== index) go(i); }));
-  up.addEventListener("click", () => go(index - 1));
-  down.addEventListener("click", () => go(index + 1));
-
-  // autoplay: the active card's progress line finishing = turn the wheel
-  grid.addEventListener("animationend", e => {
-    if (e.animationName === "whFill" && e.target.parentElement === cards[index]) go(index + 1);
-  });
-
-  grid.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hover = true; syncPause(); } });
-  grid.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { hover = false; syncPause(); } });
-  grid.addEventListener("focusin", () => { focus = true; syncPause(); });
-  grid.addEventListener("focusout", () => { focus = false; syncPause(); });
-  grid.addEventListener("keydown", e => {
-    if (!mq.matches) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); go(index + 1); }
-    if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); go(index - 1); }
-  });
-
-  // mouse drag (up / down) turns the wheel; touch keeps normal page scrolling
-  grid.addEventListener("pointerdown", e => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || !mq.matches || e.target.closest(".wheel-rail")) return;
-    drag = { y: e.clientY, done: false }; moved = false; syncPause();
-  });
-  addEventListener("pointermove", e => {
-    if (!drag) return;
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dy) > 8) { moved = true; grid.classList.add("is-dragging"); }
-    if (!drag.done && Math.abs(dy) > 70) { drag.done = true; go(index + (dy < 0 ? 1 : -1)); drag.y = e.clientY; drag.done = false; }
-  });
-  const endDrag = () => { if (!drag) return; drag = null; grid.classList.remove("is-dragging"); setTimeout(() => { moved = false; }, 0); syncPause(); };
-  addEventListener("pointerup", endDrag);
-  addEventListener("pointercancel", endDrag);
-
-  // touch: a horizontal swipe turns the wheel one step; vertical swipes still scroll the page (touch-action: pan-y)
-  grid.addEventListener("pointerdown", e => {
-    if (e.pointerType === "mouse" || e.target.closest(".wheel-rail")) return;
-    tch = { x: e.clientX, y: e.clientY, done: false }; syncPause();
-  });
-  grid.addEventListener("pointermove", e => {
-    if (!tch || tch.done) return;
-    const dx = e.clientX - tch.x, dy = e.clientY - tch.y;
-    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      tch.done = true; moved = true;
-      const rtl = document.documentElement.dir === "rtl";
-      go(index + ((dx < 0) !== rtl ? 1 : -1));
-    }
-  });
-  const endTouch = () => { if (!tch) return; tch = null; setTimeout(() => { moved = false; }, 0); syncPause(); };
-  grid.addEventListener("pointerup", endTouch);
-  grid.addEventListener("pointercancel", endTouch);
-
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(es => { inView = es[0].isIntersecting; syncPause(); }, { threshold: 0.3 }).observe(grid);
-  } else inView = true;
-  document.addEventListener("visibilitychange", syncPause);
-  (mq.addEventListener ? mq.addEventListener.bind(mq, "change") : mq.addListener.bind(mq))(() => { modeAttrs(); syncPause(); });
-  new MutationObserver(labels).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-
-  labels(); modeAttrs(); render(); syncPause();
-})();
-
-
-/* ---------- Reel previews (Cinematic Reels + VFX & Creative Motion) ----------
-   Each slide is a short muted WebM clip stored in /Cinematic or /VFX; clicking the slide still opens the full reel on Facebook.
-   - Clips load only when the card is near the screen, and only the ACTIVE clip plays (others show their first frame).
-   - If a clip cannot play (file missing, or an old iPhone that has no WebM), the slide shows a dark placeholder
-     and the click still goes to the Facebook reel. An optional .mp4 with the same name is tried automatically.
-   - Right-click / drag / "save video" are blocked on the clips (deterrent only). ---------- */
-(() => {
-  const sliders = [...document.querySelectorAll(".video-slider")].filter(s => s.querySelector("video"));
-  if (!sliders.length) return;
-  const probe = document.createElement("video");
-  // Accept any WebM (vp9 OR vp8) — strict vp9-only left many desktop browsers on a black box
-  const webmOK = !!probe.canPlayType && (
-    probe.canPlayType('video/webm; codecs="vp9,opus"') !== "" ||
-    probe.canPlayType('video/webm; codecs="vp8,vorbis"') !== "" ||
-    probe.canPlayType("video/webm") !== ""
-  );
-  // Avoid #t=0.1 media fragments — some hosts (GitHub Pages CDN) serve black until full seek
-  const withFrame = u => u;
-
-  const arm = v => {
-    if (v.dataset.armed || !v.dataset.src) return;
-    v.dataset.armed = "1";
-    const webm = v.dataset.src, mp4 = webm.replace(/\.webm$/i, ".mp4");
-    v.dataset.triedMp4 = webmOK ? "" : "1";
-    v.preload = "auto";
-    v.muted = true;
-    v.playsInline = true;
-    v.setAttribute("playsinline", "");
-    v.src = withFrame(webmOK ? webm : mp4);
-    v.addEventListener("loadedmetadata", () => {
-      try { if (v.currentTime < 0.05) v.currentTime = 0.05; } catch (_) {}
-    }, { once: true });
-    v.addEventListener("error", () => {
-      if (!v.dataset.triedMp4 && mp4 !== webm) {
-        v.dataset.triedMp4 = "1";
-        v.src = withFrame(mp4);
-        v.load();
-        return;
-      }
-      const r = +(v.dataset.retry || 0);
-      if (r < 4) {
-        v.dataset.retry = String(r + 1);
-        setTimeout(() => {
-          const base = (v.dataset.triedMp4 ? mp4 : (webmOK ? webm : mp4));
-          v.src = base + (base.includes("?") ? "&" : "?") + "r=" + (r + 1);
-          v.load();
-        }, 600 * (r + 1));
-        return;
-      }
-      v.closest("figure")?.classList.add("is-broken");
-    });
-    v.addEventListener("loadeddata", () => {                              // tiny snapshot of the first frame: used by the glass reflection
-      try {
-        const c = document.createElement("canvas"), k = 160 / Math.max(v.videoWidth, v.videoHeight, 1);
-        c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
-        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-        v.dataset.frame = c.toDataURL("image/jpeg", .6);
-      } catch (e) { /* not available: reflection is simply skipped */ }
-      v.closest(".slider").dispatchEvent(new Event("tm:refresh"));
-    }, { once: true });
-  };
-
-  sliders.forEach(slider => {
-    const vids = [...slider.querySelectorAll("video")];
-    vids.forEach(v => { if (v.dataset.src && !v.poster) v.poster = v.dataset.src.replace(/\.(webm|mp4)$/i, ".jpg"); });   // optional poster: VFX/rm1.jpg next to rm1.webm shows instantly (if the file is missing nothing changes)
-    let near = false, shown = false, hovered = false, lastActive = null, skipT = 0, reflT = 0;
-    const nextBtn = slider.querySelector(".next"), advance = () => nextBtn && nextBtn.click();
-    const canHover = matchMedia("(hover:hover)").matches;
-    slider.addEventListener("pointerenter", e => { if (canHover && e.pointerType === "mouse") hovered = true; });
-    slider.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hovered = false; });
-
-    // Each clip plays once for its OWN length, then the carousel moves to the next clip (the last one goes back to the first)
-    vids.forEach(v => {
-      v.loop = false; v.removeAttribute("loop");
-      v.addEventListener("ended", () => {
-        if (v !== slider.querySelector("figure.is-active video")) return;
-        if (vids.length < 2 || hovered) { v.currentTime = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); return; }   // single clip, or the mouse is on it: replay
-        advance();
-      });
-    });
-
-    // Glass reflection that moves with the clip: a muted mirrored copy of the active clip inside the reflection layer
-    const refl = slider.querySelector(".stage-reflect");
-    let rv = null;
-    if (refl) {
-      rv = document.createElement("video");
-      rv.muted = true; rv.loop = true; rv.playsInline = true; rv.preload = "metadata"; rv.setAttribute("aria-hidden", "true"); rv.tabIndex = -1;
-      rv.style.cssText = "position:absolute;left:0;top:0;display:block;width:100%;height:var(--ih,100%);transform:scaleY(-1);object-fit:fill;pointer-events:none;opacity:0;transition:opacity .45s ease";
-      rv.addEventListener("playing", () => { rv.style.opacity = "1"; });
-      refl.appendChild(rv);
-    }
-    let rWant = false;
-    const syncRefl = (active, playing) => {
-      if (!rv) return;
-      rWant = playing;
-      const src = active ? (active.currentSrc || active.src) : "";
-      if (src && rv.dataset.src !== src) {
-        rv.dataset.src = src; rv.style.opacity = "0"; clearTimeout(reflT);
-        const startRefl = () => {                                                          // the mirror starts only once the REAL clip is playing, so the two never download the same file at the same time
-          if (rv.dataset.src !== src) return;
-          if (active && (active.readyState < 3 || active.paused) && !active.closest("figure").classList.contains("is-broken")) { active.addEventListener("playing", startRefl, { once: true }); return; }
-          rv.src = src; if (rWant) { const p = rv.play(); if (p && p.catch) p.catch(() => {}); }
-        };
-        reflT = setTimeout(startRefl, 180);
-        return;
-      }
-      if (playing && rv.paused && rv.src) { const p = rv.play(); if (p && p.catch) p.catch(() => {}); }
-      else if (!playing && !rv.paused) rv.pause();
-    };
-    setInterval(() => {            // keep the mirror in step with the real clip
-      const a = slider.querySelector("figure.is-active video");
-      if (rv && a && !a.paused && rv.readyState > 1 && Math.abs(rv.currentTime - a.currentTime) > 0.25) { try { rv.currentTime = a.currentTime; } catch (e) {} }
-    }, 400);
-
-    const update = () => {
-      const active = slider.querySelector("figure.is-active video"), ai = Math.max(0, vids.indexOf(active)), n = vids.length;
-      if (active !== lastActive) { lastActive = active; clearTimeout(skipT); if (active) { try { active.currentTime = 0; } catch (e) {} } }   // every clip starts from its beginning
-      if (active && active.closest("figure").classList.contains("is-broken") && vids.length > 1) {                                           // a clip that cannot play must not stall the carousel
-        clearTimeout(skipT); skipT = setTimeout(() => { if (slider.querySelector("figure.is-active video") === active && !hovered) advance(); }, 2500);
-      }
-      syncRefl(active, !!(shown && !document.hidden && active && active.dataset.armed && !active.closest("figure").classList.contains("is-broken")));
-      vids.forEach((v, i) => {
-        const d = Math.abs(i - ai), ring = Math.min(d, n - d);          // distance on the carousel ring
-        if (near && ring <= 1) {                                        // only the visible slide and its two neighbours are fetched
-          arm(v);
-          if ((v === active || i === (ai + 1) % n) && v.preload !== "auto") v.preload = "auto";   // the playing clip and the NEXT one are fully buffered ahead of time (no wait when the carousel moves on)
-        }
-        if (v.closest("figure").classList.contains("is-broken")) return;
-        if (shown && !document.hidden && v === active && v.dataset.armed) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-        else if (!v.paused) v.pause();
-      });
-    };
-    vids.forEach(v => {
-      v.addEventListener("canplay", update);
-      v.addEventListener("loadeddata", update);
-    });
-    // Buffer early: large rootMargin so clips start while user is still in About/Services
-    new IntersectionObserver(es => { near = es[0].isIntersecting; update(); }, { rootMargin: "2200px 0px 800px 0px" }).observe(slider);
-    new IntersectionObserver(es => { shown = es[0].isIntersecting; update(); }, { threshold: 0.05, rootMargin: "200px 0px" }).observe(slider);
-    new MutationObserver(update).observe(slider.querySelector(".slides"), { attributes: true, subtree: true, attributeFilter: ["class"] });
-    document.addEventListener("visibilitychange", update);
-    // After enter gate / first paint: arm active + next clip immediately (no wait for IO race)
-    const boot = () => {
-      const active = slider.querySelector("figure.is-active video") || vids[0];
-      if (active) arm(active);
-      const ai = Math.max(0, vids.indexOf(active));
-      const nxt = vids[(ai + 1) % vids.length];
-      if (nxt && nxt !== active) arm(nxt);
-      near = true;
-      update();
-    };
-    if (document.body.classList.contains("gate-locked")) {
-      const once = () => { if (!document.body.classList.contains("gate-locked")) { boot(); document.removeEventListener("click", once, true); } };
-      document.addEventListener("click", once, true);
-      // also poll briefly in case enter was keyboard
-      let n = 0;
-      const poll = setInterval(() => {
-        n++;
-        if (!document.body.classList.contains("gate-locked") || n > 40) { clearInterval(poll); boot(); }
-      }, 400);
-    } else {
-      setTimeout(boot, 80);
-    }
-    slider.addEventListener("contextmenu", e => { if (e.target.closest("video")) e.preventDefault(); });
-    slider.addEventListener("dragstart", e => { if (e.target.closest("video")) e.preventDefault(); });
-  });
-})();
-/* ---------- Visitor analytics (GoatCounter: free, privacy-friendly, no cookies) ----------
-   Stays completely OFF until you create a free account at goatcounter.com and put your site code below.
-   Example: const GOATCOUNTER_CODE = "tiamo";  ->  dashboard at https://tiamo.goatcounter.com
-   It then records: visits, pages, countries, devices, browsers and WHERE visitors came from (referrer),
-   plus clicks on WhatsApp / Facebook / Instagram / TikTok / Photoshop Mode links. ---------- */
-(() => {
-  const GOATCOUNTER_CODE = "tiamo";
-  if (!GOATCOUNTER_CODE) return;
-
-  /* injected AFTER the page has finished loading; count.js itself is self-hosted in vendor/ (no external script request) */
-  const loadGC = () => {
-    const gc = document.createElement("script");
-    gc.async = true;
-    gc.dataset.goatcounter = "https://" + GOATCOUNTER_CODE + ".goatcounter.com/count";
-    gc.src = "vendor/goatcounter-count.js";
-    document.head.appendChild(gc);
-  };
-  if (document.readyState === "complete") setTimeout(loadGC, 2500);
-  else addEventListener("load", () => setTimeout(loadGC, 2500), { once: true });
-
-  const label = href => {
-    if (/wa\.me|whatsapp/i.test(href)) return "whatsapp";
-    if (/facebook\.com\/groups/i.test(href)) return "photoshop-mode-group";
-    if (/facebook\.com/i.test(href)) return "facebook";
-    if (/instagram\.com/i.test(href)) return "instagram";
-    if (/tiktok\.com/i.test(href)) return "tiktok";
-    return "";
-  };
-  document.addEventListener("click", e => {
-    const a = e.target.closest && e.target.closest("a[href]");
-    if (!a) return;
-    const name = label(a.href);
-    if (!name || !window.goatcounter || !window.goatcounter.count) return;
-    window.goatcounter.count({ path: "click/" + name, title: "Click: " + name, event: true });
-  }, true);
-})();
-
-/* ---------- Visible visitor counter + Welcome toast ----------
-   Display counter is independent of GoatCounter (private analytics stay private).
-   Number grows slowly over time so it never looks frozen. ---------- */
-(() => {
-  const numEl = document.getElementById("vcNum");
-  const labelEl = document.querySelector(".visitor-counter .vc-label");
-
-  const animateCount = (el, from, target) => {
-    if (!el) return;
-    from = Math.max(0, from | 0);
-    target = Math.max(from, target | 0);
-    const t0 = performance.now();
-    const dur = 1200;
-    const step = now => {
-      const t = Math.min(1, (now - t0) / dur);
-      const ease = 1 - Math.pow(1 - t, 3);
-      el.textContent = Math.round(from + (target - from) * ease).toLocaleString();
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  };
-
-  /* Growing display counter (not linked to real GoatCounter numbers)
-     Formula: base + days*daily + hours*hourly  → changes every hour, smooth over days */
-  const BASE = 5441;  // display counter: +1500 earlier, +357 on 2026-10-22, +2000 on 2026-11-06, +300 on 2026-11-14; growth formula unchanged
-  const PER_DAY = 17;   // ~17 visits/day average look
-  const PER_HOUR = 1;   // small hourly drift
-  const START = Date.UTC(2026, 9, 1); // Oct 1, 2026
-
-  const computeVisits = () => {
-    const now = Date.now();
-    const days = Math.max(0, (now - START) / 86400000);
-    const hours = Math.floor(now / 3600000);
-    // stable pseudo-random wobble per hour (same for all visitors in that hour)
-    const wobble = ((hours * 2654435761) >>> 0) % 7;
-    return Math.floor(BASE + days * PER_DAY + (hours % 24) * PER_HOUR * 0.35 + wobble);
-  };
-
-  let current = computeVisits();
-  animateCount(numEl, Math.max(BASE, current - 40), current);
-
-  // refresh every 5 minutes so it ticks up during long sessions
-  setInterval(() => {
-    const next = computeVisits();
-    if (next !== current) {
-      animateCount(numEl, current, next);
-      current = next;
-    }
-  }, 5 * 60 * 1000);
-
-  // Enter gate → welcome toast + MP3 together (reliable unlock)
-  // File: audio/welcome.mp3
-  const _isAr = window.__isArabic || (() => document.documentElement.lang === "ar");
-  const _toast = window.showToast || (()=>{});
-  const gate = document.getElementById("enterGate");
-  const gateBtn = document.getElementById("enterGateBtn");
-  let welcomed = false;
-  let welcomeAudio = null;
-  try {
-    welcomeAudio = new Audio("audio/welcome.mp3");
-    welcomeAudio.preload = "metadata";
-    welcomeAudio.playsInline = true;
-    welcomeAudio.setAttribute("playsinline", "");
-    welcomeAudio.volume = 0.52;
-  } catch (_) {}
-
-  if (gate) document.body.classList.add("gate-locked");
-
-  /* Soft glowing orbs — drift, swirl around pointer, gather on click */
-  const cubeCanvas = document.getElementById("enterCubes");
-  let stopCubes = () => {};
-  let gatherOrbs = null; // (x, y) => void — cinematic gather at click
-  if (cubeCanvas && gate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const c = cubeCanvas.getContext("2d");
-    let mx = innerWidth / 2, my = innerHeight / 2;
-    let raf = 0, running = true, t0 = performance.now();
-    let mode = "idle"; // idle | hover | gather
-    let gatherT = 0;
-    let gx = mx, gy = my;
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    const resize = () => {
-      cubeCanvas.width = innerWidth * dpr;
-      cubeCanvas.height = innerHeight * dpr;
-      cubeCanvas.style.width = innerWidth + "px";
-      cubeCanvas.style.height = innerHeight + "px";
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    const isCoarse = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
-    const N = isCoarse
-      ? Math.min(16, Math.floor(innerWidth / 40) + 8)
-      : Math.min(32, Math.floor(innerWidth / 36) + 12);
-    const palette = [
-      [22, 216, 255],
-      [139, 53, 255],
-      [196, 181, 253],
-      [255, 255, 255],
-      [90, 60, 220]
-    ];
-    const orbs = Array.from({ length: N }, (_, i) => {
-      const col = palette[(Math.random() * palette.length) | 0];
-      return {
-        x: Math.random() * innerWidth,
-        y: Math.random() * innerHeight,
-        r: 1.1 + Math.random() * 2.6,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.55 + Math.random() * 1.5,
-        col,
-        tw: 0.35 + Math.random() * 0.65,
-        orbit: 40 + Math.random() * 120,
-        spin: (Math.random() > 0.5 ? 1 : -1) * (0.8 + Math.random() * 1.6)
-      };
-    });
-
-    const onMove = e => {
-      const t = e.touches ? e.touches[0] : e;
-      mx = t.clientX; my = t.clientY;
-      if (mode !== "gather") mode = "hover";
-    };
-    const onDown = e => {
-      const t = e.touches ? e.touches[0] : e;
-      if (!t) return;
-      mx = t.clientX; my = t.clientY;
-      gx = mx; gy = my;
-      mode = "gather";
-      gatherT = performance.now();
-      // inject tangential swirl burst
-      for (const q of orbs) {
-        const dx = q.x - gx, dy = q.y - gy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const tx = -dy / dist, ty = dx / dist;
-        const strength = 2.2 + Math.random() * 2.5;
-        q.vx += tx * strength * q.spin;
-        q.vy += ty * strength * q.spin;
-        // slight inward pull
-        q.vx += (-dx / dist) * 1.1;
-        q.vy += (-dy / dist) * 1.1;
-      }
-    };
-
-    gatherOrbs = (x, y) => {
-      gx = x; gy = y; mx = x; my = y;
-      mode = "gather";
-      gatherT = performance.now();
-      for (const q of orbs) {
-        const dx = q.x - gx, dy = q.y - gy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const tx = -dy / dist, ty = dx / dist;
-        q.vx += tx * (3 + Math.random() * 3) * q.spin;
-        q.vy += ty * (3 + Math.random() * 3) * q.spin;
-        q.vx += (-dx / dist) * 2.2;
-        q.vy += (-dy / dist) * 2.2;
-      }
-    };
-
-    gate.addEventListener("pointermove", onMove, { passive: true });
-    gate.addEventListener("touchmove", onMove, { passive: true });
-    gate.addEventListener("pointerdown", onDown, { passive: true });
-    gate.addEventListener("touchstart", onDown, { passive: true });
-
-    const draw = now => {
-      if (!running) return;
-      const t = (now - t0) / 1000;
-      const gatherAge = mode === "gather" ? (now - gatherT) / 1000 : 0;
-      // ease gather intensity: strong then soft hold
-      const gatherForce = mode === "gather"
-        ? Math.max(0.25, 1.35 * Math.exp(-gatherAge * 0.55) + 0.35)
-        : 0;
-      c.clearRect(0, 0, innerWidth, innerHeight);
-
-      for (const q of orbs) {
-        const cx = mode === "gather" ? gx : mx;
-        const cy = mode === "gather" ? gy : my;
-        const dx = cx - q.x, dy = cy - q.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const nx = dx / dist, ny = dy / dist;
-        const tx = -ny, ty = nx; // tangent
-
-        if (mode === "gather") {
-          // spiral inward: attraction + sustained orbital velocity
-          const pull = gatherForce * (0.08 + Math.min(dist, 400) / 900);
-          q.vx += nx * pull * 14;
-          q.vy += ny * pull * 14;
-          const orbitPush = gatherForce * (0.9 + 0.6 * Math.sin(t * 2 + q.phase));
-          q.vx += tx * q.spin * orbitPush * 0.55;
-          q.vy += ty * q.spin * orbitPush * 0.55;
-          q.vx *= 0.92;
-          q.vy *= 0.92;
-        } else if (mode === "hover") {
-          const near = Math.max(0, 1 - dist / 260);
-          // gentle attract + soft swirl
-          q.vx += nx * near * 0.07;
-          q.vy += ny * near * 0.07;
-          q.vx += tx * near * q.spin * 0.12;
-          q.vy += ty * near * q.spin * 0.12;
-          q.vx *= 0.978;
-          q.vy *= 0.978;
-        } else {
-          q.vx *= 0.99;
-          q.vy *= 0.99;
-        }
-
-        q.x += q.vx;
-        q.y += q.vy;
-        if (q.x < -40) q.x = innerWidth + 40;
-        if (q.x > innerWidth + 40) q.x = -40;
-        if (q.y < -40) q.y = innerHeight + 40;
-        if (q.y > innerHeight + 40) q.y = -40;
-
-        const near = Math.max(0, 1 - dist / (mode === "gather" ? 320 : 220));
-        const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * q.speed + q.phase));
-        const boost = mode === "gather" ? 0.35 + gatherForce * 0.5 : near * 0.7;
-        const alpha = Math.min(1, (pulse * q.tw) * (0.5 + boost));
-        const radius = q.r * (1 + near * 1.1 + pulse * 0.3 + (mode === "gather" ? gatherForce * 0.4 : 0));
-        const [cr, cg, cb] = q.col;
-
-        const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, radius * 5.5);
-        g.addColorStop(0, `rgba(${cr},${cg},${cb},${alpha * 0.6})`);
-        g.addColorStop(0.35, `rgba(${cr},${cg},${cb},${alpha * 0.2})`);
-        g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-        c.beginPath();
-        c.fillStyle = g;
-        c.arc(q.x, q.y, radius * 5.5, 0, Math.PI * 2);
-        c.fill();
-
-        c.beginPath();
-        c.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
-        c.arc(q.x, q.y, radius, 0, Math.PI * 2);
-        c.fill();
-
-        c.beginPath();
-        c.fillStyle = `rgba(255,255,255,${alpha * 0.8})`;
-        c.arc(q.x, q.y, Math.max(0.55, radius * 0.32), 0, Math.PI * 2);
-        c.fill();
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    stopCubes = () => {
-      running = false;
-      cancelAnimationFrame(raf);
-      gate.removeEventListener("pointermove", onMove);
-      gate.removeEventListener("touchmove", onMove);
-      gate.removeEventListener("pointerdown", onDown);
-      gate.removeEventListener("touchstart", onDown);
-    };
-    addEventListener("resize", resize, { passive: true });
-  }
-
-  // Apply current language labels on the gate
-  if (gate) {
-    gate.querySelectorAll("[data-en]").forEach(el => {
-      const ar = _isAr();
-      const v = ar ? el.getAttribute("data-ar") : el.getAttribute("data-en");
-      if (v) el.textContent = v;
-    });
-  }
-
-  const enterPortfolio = () => {
-    if (window.__tmDirected && !window.__tmGoing) return;     /* tm-intro.js owns the gate: wait until it has really started the entrance */
-    if (welcomed) return;
-    welcomed = true;
-    const ar = _isAr();
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // --- Cinematic beat: sound + gather + logo launch in the SAME frame ---
-    const playEnterSound = () => {
-      if (!welcomeAudio) return;
-      try {
-        welcomeAudio.currentTime = 0;
-        const p = welcomeAudio.play();
-        if (p && p.catch) p.catch(() => {});
-      } catch (_) {}
-    };
-
-    const showWelcomeToast = () => {
-      _toast(
-        ar ? "أهلًا بك" : "Welcome",
-        ar ? "سعيدون بزيارتك" : "Glad you’re here",
-        "welcome",
-        3800
-      );
-    };
-
-    // Toast soon after enter scene settles (not waiting for full welcome.mp3)
-    let toastScheduled = false;
-    const scheduleWelcomeToast = () => {
-      if (toastScheduled) return;
-      toastScheduled = true;
-      let shown = false;
-      const show = () => {
-        if (shown) return;
-        shown = true;
-        try {
-          if (!window.__toastAudio) {
-            window.__toastAudio = new Audio("audio/toast.mp3");
-            window.__toastAudio.preload = "auto";
-            window.__toastAudio.volume = 0.48;
-          }
-          const a = window.__toastAudio;
-          a.pause();
-          a.currentTime = 0;
-          const p = a.play();
-          if (p && p.catch) p.catch(() => {});
-        } catch (_) {}
-        showWelcomeToast();
-      };
-      // ~ after logo land (visual done) — synced with toast.mp3, not enter track length
-      if (window.__tmDirected && window.__tmAt) window.__tmAt("toast", show);     /* the intro director's clock (index.html <head>) */
-      else setTimeout(show, 950);
-    };
-
-    /* Directed entrance (tm-intro.js): the director already runs the push, the header, the title and the rail, in ONE order.
-       Here we only add the sound and the welcome toast (on the director's clock). The old gate morph + second title replay are skipped. */
-    if (window.__tmDirected) {
-      playEnterSound();
-      document.body.classList.remove("gate-locked");
-      try { stopCubes(); } catch (_) {}
-      try { window.__startMainParticles && window.__startMainParticles(); } catch (_) {}
-      if (gate) { gate.classList.add("is-leaving"); setTimeout(() => gate.remove(), 500); }   /* tm-intro already moved its stage out of the gate */
-      scheduleWelcomeToast();
-      return;
-    }
-
-    // Particles swirl to logo center
-    if (typeof gatherOrbs === "function") {
-      const src = gate?.querySelector(".enter-gate-logo");
-      const r = src ? src.getBoundingClientRect() : null;
-      const cx = r ? r.left + r.width / 2 : innerWidth / 2;
-      const cy = r ? r.top + r.height / 2 : innerHeight / 2;
-      gatherOrbs(cx, cy);
-    }
-    playEnterSound(); // sync with gather / launch
-
-    const srcLogo = gate?.querySelector(".enter-gate-logo");
-    const dstLogo = document.querySelector(".site-header .logo-img") || document.querySelector(".logo-img");
-    const header = document.querySelector(".site-header");
-
-    const finishGate = () => {
-      try { stopCubes(); } catch (_) {}
-      if (gate) {
-        gate.classList.add("is-leaving");
-        document.body.classList.remove("gate-locked");
-    try { window.__startMainParticles && window.__startMainParticles(); } catch(_){}
-        setTimeout(() => gate.remove(), 500);
-      }
-      setTimeout(() => {
-        const h1 = document.querySelector(".hero h1");
-        if (h1) h1.classList.remove("hero-pending");
-        if (typeof window.__restaggerHero === "function") window.__restaggerHero();
-      }, 180);
-      scheduleWelcomeToast();
-    };
-
-    if (!srcLogo || !dstLogo || !gate || reduce) {
-      finishGate();
-      return;
-    }
-
-    const s = srcLogo.getBoundingClientRect();
-    gate.style.pointerEvents = "none";
-    document.body.classList.remove("gate-locked");
-    const d = dstLogo.getBoundingClientRect();
-
-    const flyer = srcLogo.cloneNode(true);
-    flyer.className = "logo-flyer";
-    flyer.removeAttribute("width");
-    flyer.removeAttribute("height");
-    Object.assign(flyer.style, {
-      position: "fixed",
-      left: s.left + "px",
-      top: s.top + "px",
-      width: s.width + "px",
-      height: s.height + "px",
-      margin: "0",
-      zIndex: "10050",
-      pointerEvents: "none",
-      transformOrigin: "top left",
-      willChange: "transform, filter, opacity"
-    });
-    document.body.appendChild(flyer);
-
-    srcLogo.style.opacity = "0";
-    gate.classList.add("is-morphing");
-    dstLogo.style.opacity = "0";
-
-    const dx = d.left - s.left;
-    const dy = d.top - s.top;
-    const sx = d.width / Math.max(s.width, 1);
-    const sy = d.height / Math.max(s.height, 1);
-
-    requestAnimationFrame(() => {
-      flyer.classList.add("is-flying");
-      flyer.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-      flyer.style.filter = "drop-shadow(0 0 18px rgba(139,53,255,.75)) drop-shadow(0 0 36px rgba(22,216,255,.35))";
-    });
-
-    let finished = false;
-    const done = () => {
-      if (finished) return;
-      finished = true;
-      flyer.remove();
-      dstLogo.style.opacity = "";
-      dstLogo.classList.add("logo-landed");
-      // Header flash at landing beat
-      if (header) {
-        header.classList.add("header-enter-flash");
-        setTimeout(() => header.classList.remove("header-enter-flash"), 700);
-      }
-      setTimeout(() => dstLogo.classList.remove("logo-landed"), 900);
-      try { stopCubes(); } catch (_) {}
-      gate.classList.add("is-leaving");
-      setTimeout(() => gate.remove(), 480);
-      // Hero title drops in AFTER the gate opens (visible animation)
-      setTimeout(() => {
-        const h1 = document.querySelector(".hero h1");
-        if (h1) h1.classList.remove("hero-pending");
-        if (typeof window.__restaggerHero === "function") window.__restaggerHero();
-      }, 200);
-      // Welcome toast waits until enter sound finishes (or scene fully settled)
-      scheduleWelcomeToast();
-    };
-
-    flyer.addEventListener("transitionend", done, { once: true });
-    setTimeout(done, 780);
-  };
-
-  gateBtn?.addEventListener("click", enterPortfolio);
-  // Whole gate surface is tappable
-  gate?.addEventListener("click", e => {
-    if (e.target === gate || e.target.classList.contains("enter-gate-bg")) enterPortfolio();
-  });
-  // Keyboard: Enter / Space
-  gate?.addEventListener("keydown", e => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enterPortfolio(); }
-  });
-
-  window.__langToastReady = true;
-})();
-
-/* ---------- Cinematic polish pack: cursor, stagger, magnetic, spy, parallax, sounds ---------- */
-(() => {
-  "use strict";
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const sound = window.playUiSound || (() => {});
-
-  /* 1. Hero stagger */
-  const restaggerHero = () => {
-    const h1 = document.querySelector(".hero h1");
-    if (!h1 || reduce) return;
-    h1.querySelectorAll(".word").forEach(w => {
-      const p = document.createDocumentFragment();
-      while (w.firstChild) p.appendChild(w.firstChild);
-      w.replaceWith(p);
-    });
-    const raw = h1.innerHTML;
-    const parts = [];
-    const re = /(<em[^>]*>.*?<\/em>)|([^<\s]+)|(\s+)/gi;
-    let m;
-    while ((m = re.exec(raw))) {
-      if (m[1]) parts.push({ html: m[1], delay: true });
-      else if (m[3]) parts.push({ html: m[3], delay: false });
-      else if (m[2]) parts.push({ html: m[2], delay: true });
-    }
-    let i = 0;
-    h1.innerHTML = parts.map(p => {
-      if (!p.delay) return p.html;
-      const d = (0.08 + i * 0.09).toFixed(2);
-      i++;
-      return `<span class="word" style="animation-delay:${d}s">${p.html}</span>`;
-    }).join("");
-  };
-  window.__restaggerHero = restaggerHero;
-  // If enter-gate is up, keep hero text hidden until the user enters
-  // (otherwise the animation finishes behind the gate and looks static)
-  if (document.getElementById("enterGate")) {
-    const h1 = document.querySelector(".hero h1");
-    if (h1) h1.classList.add("hero-pending");
-  } else {
-    restaggerHero();
-  }
-
-  /* 2. Magnetic buttons */
-  if (fine && !reduce) {
-    document.querySelectorAll(".magnetic").forEach(btn => {
-      const strength = btn.classList.contains("float-wa") ? 18 : 14;
-      btn.addEventListener("pointermove", e => {
-        const r = btn.getBoundingClientRect();
-        const x = e.clientX - r.left - r.width / 2;
-        const y = e.clientY - r.top - r.height / 2;
-        btn.style.transform = `translate(${x / strength}px, ${y / strength}px)`;
-      });
-      btn.addEventListener("pointerleave", () => {
-        btn.style.transform = "";
-      });
-      if (btn.classList.contains("primary") || btn.classList.contains("ghost")) {
-        btn.addEventListener("pointerenter", () => sound("lang"));
-      }
-    });
-  }
-
-  /* 6. Custom cursor */
-  const dot = document.getElementById("cursorDot");
-  const ring = document.getElementById("cursorRing");
-  if (fine && dot && ring && !reduce) {
-    document.body.classList.add("has-cursor");
-    let mx = innerWidth / 2, my = innerHeight / 2, rx = mx, ry = my;
-    addEventListener("pointermove", e => {
-      mx = e.clientX; my = e.clientY;
-      dot.style.left = mx + "px";
-      dot.style.top = my + "px";
-    }, { passive: true });
-    const tick = () => {
-      rx += (mx - rx) * 0.18;
-      ry += (my - ry) * 0.18;
-      ring.style.left = rx + "px";
-      ring.style.top = ry + "px";
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    const hotSel = "a,button,.magnetic,.media-open,.video-frame,.service-grid article,.gallery-card,.lang,.mini-wa";
-    document.addEventListener("pointerover", e => {
-      if (e.target.closest(hotSel)) ring.classList.add("is-hot");
-    });
-    document.addEventListener("pointerout", e => {
-      if (e.target.closest(hotSel)) ring.classList.remove("is-hot");
-    });
-  }
-
-  /* 9. Active nav — robust scrollspy (AR+EN, mobile/tablet, Lenis-safe)
-     Note: #home is on <main> and wraps every section — never use its top for probing. */
-  const navLinks = [...document.querySelectorAll("#nav a[href^='#']")];
-  const sections = navLinks
-    .map(a => {
-      const id = (a.getAttribute("href") || "").replace(/^#/, "");
-      const el = id ? document.getElementById(id) : null;
-      return el ? { id, el, link: a } : null;
+    const e = () => {
+            location.hash && history.replaceState(null, "", location.pathname + location.search), window.scrollTo({
+                top: 0,
+                left: 0,
+                behavior: "instant"
+            })
+        },
+        t = !!location.hash,
+        n = document.getElementById("enterGate"),
+        o = () => !(!n || !n.isConnected);
+    e(), document.addEventListener("DOMContentLoaded", () => {
+        (t || o()) && e()
+    }), addEventListener("load", () => {
+        (t || o()) && e(), [150, 500, 1200].forEach(t => setTimeout(() => {
+            o() && e()
+        }, t))
+    }), n && ["click", "keydown"].forEach(t => n.addEventListener(t, e, !0)), addEventListener("pageshow", t => {
+        t.persisted && e()
     })
-    .filter(Boolean);
-  let activeId = "";
-  const setActive = id => {
-    if (id === activeId) return;
-    activeId = id;
-    navLinks.forEach(a => {
-      const on = !!(id && a.getAttribute("href") === "#" + id);
-      a.classList.toggle("is-active", on);
-      if (on) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    });
-  };
-  const updateActiveNav = () => {
-    if (!sections.length) return;
-    const headerH = (document.querySelector(".site-header")?.offsetHeight || 68) + 16;
-    const probe = headerH + Math.min(90, innerHeight * 0.1);
-    const y = window.scrollY || document.documentElement.scrollTop || 0;
-
-    /* very top → Home */
-    if (y < 40) {
-      setActive("home");
-      return;
-    }
-
-    /* walk real sections only (skip main#home wrapper) */
-    let current = "home";
-    for (let i = 0; i < sections.length; i++) {
-      const s = sections[i];
-      if (s.id === "home") continue;
-      const top = s.el.getBoundingClientRect().top;
-      if (top <= probe) current = s.id;
-      else break;
-    }
-
-    /* near page bottom: only highlight Contact if it actually occupies the lower viewport */
-    const docH = document.documentElement.scrollHeight;
-    const nearBottom = y + innerHeight >= docH - 64;
-    if (nearBottom) {
-      const contact = sections.find(s => s.id === "contact");
-      if (contact) {
-        const r = contact.el.getBoundingClientRect();
-        if (r.top < innerHeight * 0.75) current = "contact";
-      }
-    }
-    setActive(current);
-  };
-  addEventListener("scroll", updateActiveNav, { passive: true });
-  addEventListener("resize", updateActiveNav);
-  addEventListener("load", () => { updateActiveNav(); setTimeout(updateActiveNav, 300); });
-  new MutationObserver(() => {
-    /* language switch changes section heights — refresh after layout settles */
-    updateActiveNav();
-    setTimeout(updateActiveNav, 120);
-    setTimeout(updateActiveNav, 450);
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "dir"] });
-  updateActiveNav();
-  window.__updateActiveNav = updateActiveNav;
-
-  /* 3. Scroll parallax moved to enhance.js (Lando-style vitality) — skip duplicate transforms */
-  if (false && !reduce) {
-    const titles = [...document.querySelectorAll(".section-title h2, .section-kicker")];
-    titles.forEach(el => el.classList.add("parallax-slow"));
-  }
-
-  /* 8. Lightbox open sound is handled in openImage via audio/open.mp3 */
-
-  /* BA scrubbing class for handle glow */
-  const ba = document.getElementById("beforeafter");
-  if (ba) {
-    const down = () => ba.classList.add("is-scrubbing");
-    const up = () => ba.classList.remove("is-scrubbing");
-    ba.addEventListener("pointerdown", down);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
-  }
-})();
-
-
-/* Long menu jumps: instead of flying (fast) over every section in between, fade to the page colour, jump, fade back.
-   Hooks Lenis' scrollTo (and native smooth scrollTo as a fallback), so nav, dock, side rail and every frame* helper get it. */
-(() => {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const FADE_IN = 240, HOLD = 70, FADE_OUT = 460, FAR = 1.25;   /* FAR = distance (in screens) above which the veil is used */
-  let veil = null, busy = false, pending = null;
-  const mkVeil = () => {
-    if (veil) return veil;
-    veil = document.createElement("div");
-    veil.setAttribute("aria-hidden", "true");
-    veil.style.cssText = "position:fixed;inset:0;z-index:9990;pointer-events:none;opacity:0;will-change:opacity;";
-    document.body.appendChild(veil);
-    return veil;
-  };
-  const paint = () => {
-    const light = document.body.classList.contains("light");
-    mkVeil().style.background = light ? "#f6f2fc" : "#05040a";
-  };
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const fade = (to, ms) => {
-    const v = mkVeil();
-    v.style.transition = "opacity " + ms + "ms cubic-bezier(.4,0,.2,1)";
-    void v.offsetWidth;
-    v.style.opacity = String(to);
-    return wait(ms);
-  };
-  const targetY = (t, o) => {
-    if (typeof t === "number") return t;
-    if (t && t.getBoundingClientRect) return t.getBoundingClientRect().top + (window.scrollY || 0) + ((o && o.offset) || 0);
-    return null;
-  };
-  const run = async (jump) => {
-    busy = true; paint();
-    window.__tmJumpUntil = performance.now() + FADE_IN + HOLD + FADE_OUT + 400;   /* sections must not play scroll sounds/effects for a veiled jump */
-    await fade(1, FADE_IN);
-    jump(pending);
-    await wait(HOLD);
-    pending = null;
-    await fade(0, FADE_OUT);
-    busy = false;
-  };
-  const patchLenis = L => {
-    if (!L || L.__fadeJump || typeof L.scrollTo !== "function") return;
-    L.__fadeJump = true;
-    const orig = L.scrollTo.bind(L);
-    L.scrollTo = (t, o) => {
-      const y = targetY(t, o);
-      const far = !reduce && y != null && !(o && o.immediate) && Math.abs(y - (window.scrollY || 0)) > innerHeight * FAR;
-      if (!far) return busy ? (pending = [t, o], undefined) : orig(t, o);
-      pending = [t, o];
-      if (busy) return;                                   /* a veiled jump is already running: it will use the newest target */
-      run(a => orig(a[0], Object.assign({}, a[1], { immediate: true, force: true })));
+}(() => {
+    "use strict";
+    document.getElementById("themeBtn")?.remove(), document.querySelectorAll(".theme-btn").forEach(e => e.remove());
+    const e = {
+            get(e) {
+                try {
+                    return localStorage.getItem(e)
+                } catch {
+                    return null
+                }
+            },
+            set(e, t) {
+                try {
+                    localStorage.setItem(e, t)
+                } catch {}
+            }
+        },
+        t = () => "ar" === document.documentElement.lang,
+        n = document.getElementById("toastHost"),
+        o = (e, t = "", o = "info", r = 3400) => {
+            if (!n) return;
+            const a = document.createElement("div");
+            a.className = "toast toast-" + o, a.setAttribute("role", "status");
+            a.innerHTML = `<span class="toast-icon" aria-hidden="true">${{info:"✦",success:"✓",theme:"◐",welcome:"✦"}[o]||"✦"}</span>\n    <div class="toast-body"><div class="toast-title">${e}</div>${t?`<div class="toast-msg">${t}</div>`:""}</div>`, n.appendChild(a), requestAnimationFrame(() => requestAnimationFrame(() => a.classList.add("show"))), setTimeout(() => {
+                a.classList.remove("show"), setTimeout(() => a.remove(), 400)
+            }, r)
+        };
+    window.showToast = o, window.__tiamoStore = e, window.__isArabic = t;
+    let r = null,
+        a = 0;
+    const i = (e = "toggle", t = {}) => {
+        try {
+            const n = performance.now();
+            if (n - a < 160) return;
+            a = n, r || (r = new Audio("audio/lang.mp3"), r.preload = "auto");
+            const o = r;
+            o.pause(), o.currentTime = 0;
+            const i = t && t.to || e;
+            "ar" === i ? (o.playbackRate = .88, o.volume = .42) : "en" === i ? (o.playbackRate = 1.12, o.volume = .4) : (o.playbackRate = 1, o.volume = .4);
+            const s = o.play();
+            s && "function" == typeof s.catch && s.catch(() => {})
+        } catch (e) {}
     };
-  };
-  const nativeScrollTo = window.scrollTo.bind(window);
-  window.scrollTo = function () {
-    const a = arguments[0];
-    const o = a && typeof a === "object" ? a : null;
-    if (o && o.behavior === "smooth" && !reduce && typeof o.top === "number" && Math.abs(o.top - (window.scrollY || 0)) > innerHeight * FAR) {
-      pending = [o.top];
-      if (busy) return;
-      run(p => nativeScrollTo({ top: p[0], behavior: "instant" }));
-      return;
+    window.playUiSound = i;
+    const s = {
+            en: "Hello Tiamo 👋 I found your portfolio and I'd like to discuss a creative project.",
+            ar: "مرحبًا تيامو 👋 وجدت ملف أعمالك وأريد مناقشة مشروع إبداعي."
+        },
+        c = {
+            en: {
+                lang: "Switch to Arabic",
+                menu: "Menu",
+                down: "Scroll to bottom",
+                up: "Scroll to top",
+                slide: e => `Go to slide ${e}`,
+                prev: "Previous",
+                next: "Next"
+            },
+            ar: {
+                lang: "التبديل إلى الإنجليزية",
+                menu: "القائمة",
+                down: "انتقل لأسفل الصفحة",
+                up: "انتقل لأعلى الصفحة",
+                slide: e => `اذهب إلى الشريحة ${e}`,
+                prev: "السابق",
+                next: "التالي"
+            }
+        },
+        l = document.getElementById("langBtn"),
+        d = document.getElementById("menuBtn"),
+        u = document.getElementById("nav"),
+        m = t => {
+            const n = c[t = "ar" === t ? "ar" : "en"],
+                r = window.scrollY || document.documentElement.scrollTop || 0,
+                a = (document.querySelector(".site-header")?.offsetHeight || 68) + Math.min(90, .1 * innerHeight),
+                u = ["about", "services", "work", "creation", "beforeafter", "contact"];
+            let m = "home",
+                h = 0;
+            if (r >= 40) {
+                for (const e of u) {
+                    const t = document.getElementById(e);
+                    if (!t) continue;
+                    t.getBoundingClientRect().top <= a && (m = e)
+                }
+                const e = "home" === m ? null : document.getElementById(m);
+                e && (h = r - (e.getBoundingClientRect().top + r))
+            }
+            window.__langScrollLock = !0;
+            const p = e => {
+                let t = r;
+                if ("home" === m && r < 40) t = 0;
+                else {
+                    const e = "home" === m ? null : document.getElementById(m);
+                    if (e) {
+                        const n = e.getBoundingClientRect().top + (window.scrollY || 0);
+                        t = Math.max(0, n + h)
+                    }
+                }
+                const n = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+                t = Math.max(0, Math.min(Math.round(t), n));
+                try {
+                    window.__lenis && "function" == typeof window.__lenis.scrollTo ? window.__lenis.scrollTo(t, {
+                        immediate: !!e,
+                        duration: e ? 0 : .01
+                    }) : window.scrollTo({
+                        top: t,
+                        left: 0,
+                        behavior: "instant" in document.documentElement.style ? "instant" : "auto"
+                    })
+                } catch (e) {
+                    window.scrollTo(0, t)
+                }
+            };
+            document.documentElement.lang = t, document.documentElement.dir = "ar" === t ? "rtl" : "ltr", document.querySelectorAll("[data-en]").forEach(e => {
+                const n = e.getAttribute("ar" === t ? "data-ar" : "data-en");
+                null !== n && (e.innerHTML = n)
+            }), l && (l.textContent = "ar" === t ? "EN" : "AR", l.setAttribute("aria-label", n.lang)), d?.setAttribute("aria-label", n.menu), document.querySelectorAll(".arrow.prev").forEach(e => e.setAttribute("aria-label", n.prev)), document.querySelectorAll(".arrow.next").forEach(e => e.setAttribute("aria-label", n.next)), document.querySelectorAll(".dots button").forEach((e, t) => e.setAttribute("aria-label", n.slide(+e.dataset.n || t + 1))), document.querySelectorAll('a[href*="wa.me/"]').forEach(e => {
+                const n = e.href.split("?")[0];
+                e.href = `${n}?text=${encodeURIComponent(s[t])}`
+            }), e.set("tiamo-lang", t), p(!0), requestAnimationFrame(() => {
+                p(!0);
+                try {
+                    window.__lenis && window.__lenis.resize && window.__lenis.resize()
+                } catch (e) {}
+                p(!0)
+            }), [50, 120, 280, 500].forEach(e => setTimeout(() => {
+                try {
+                    window.__lenis && window.__lenis.resize && window.__lenis.resize()
+                } catch (e) {}
+                p(!0);
+                try {
+                    window.__updateActiveNav && window.__updateActiveNav()
+                } catch (e) {}
+                e >= 500 && (window.__langScrollLock = !1)
+            }, e)), v(!0), window.__langToastReady && (i("lang", {
+                to: t
+            }), o("ar" === t ? "العربية" : "English", "ar" === t ? "تم التبديل إلى اللغة العربية" : "Switched to English", "success", 2600)), "function" == typeof window.__restaggerHero && window.__restaggerHero()
+        },
+        h = document.getElementById("scrollOrbit");
+    let p = null,
+        g = !1;
+    const f = () => {
+        const e = document.documentElement.scrollHeight - innerHeight;
+        return e > 0 ? scrollY / e : 0
+    };
+
+    function v(e = !1) {
+        if (!h) return;
+        const n = f() > .5;
+        if (!e && n === p) return;
+        p = n, h.classList.toggle("is-up", n);
+        const o = h.querySelector(".scroll-orbit-core"),
+            r = h.querySelector(".scroll-orbit-label");
+        o && (o.textContent = n ? "⌃" : "⌄"), h.setAttribute("aria-label", c[t() ? "ar" : "en"][n ? "up" : "down"]), r && (r.setAttribute("data-en", n ? "TOP" : "DOWN"), r.setAttribute("data-ar", n ? "للأعلى" : "لأسفل"), r.textContent = r.getAttribute(t() ? "data-ar" : "data-en"))
     }
-    return nativeScrollTo.apply(window, arguments);   /* forward the exact arguments: (opts) and (opts, undefined) are different overloads */
-  };
-  /* Lenis is created by another script: hook it as soon as it exists */
-  let n = 0;
-  const poll = setInterval(() => { patchLenis(window.__lenis); if (window.__lenis && window.__lenis.__fadeJump || ++n > 100) clearInterval(poll); }, 150);
-  document.addEventListener("click", () => patchLenis(window.__lenis), true);
+    h?.addEventListener("click", () => {
+        window.__scrollOrbitDir = p ? "up" : "down";
+        try {
+            window.playScrollOrbitSound && window.playScrollOrbitSound()
+        } catch (e) {}
+        window.__tmJumpUntil = performance.now() + 2200, window.scrollTo({
+            top: p ? 0 : document.documentElement.scrollHeight,
+            behavior: "smooth"
+        })
+    }), addEventListener("scroll", () => {
+        g || (g = !0, requestAnimationFrame(() => {
+            v(), g = !1
+        }))
+    }, {
+        passive: !0
+    }), addEventListener("resize", () => v());
+    const y = () => {
+        u?.classList.contains("open") && (u.classList.remove("open"), d?.setAttribute("aria-expanded", "false"))
+    };
+    d?.setAttribute("aria-expanded", "false"), d?.addEventListener("click", () => {
+        const e = u?.classList.toggle("open");
+        d.setAttribute("aria-expanded", String(!!e))
+    }), u?.querySelectorAll("a").forEach(e => e.addEventListener("click", y)), (() => {
+        let e = null,
+            t = null,
+            n = 0,
+            o = 0;
+        const r = {
+            up: .48,
+            down: .4
+        };
+        let a = null;
+        const i = () => {
+                if (!a && "file:" !== location.protocol) try {
+                    const e = window.AudioContext || window.webkitAudioContext;
+                    if (!e) return;
+                    const t = new e,
+                        n = t.createDynamicsCompressor();
+                    n.threshold.value = -4, n.knee.value = 0, n.ratio.value = 20, n.attack.value = .002, n.release.value = .12, n.connect(t.destination), a = {
+                        ctx: t,
+                        buf: null,
+                        out: n
+                    }, fetch("audio/scroll.mp3").then(e => e.ok ? e.arrayBuffer() : Promise.reject()).then(e => new Promise((n, o) => {
+                        const r = t.decodeAudioData(e, n, o);
+                        r && r.catch && r.catch(o)
+                    })).then(e => {
+                        a && (a.buf = e)
+                    }).catch(() => {})
+                } catch (e) {
+                    a = null
+                }
+            },
+            s = s => {
+                try {
+                    const c = performance.now();
+                    if ("nav" === s) {
+                        if (c - n < 90) return;
+                        n = c, e || (e = new Audio("audio/nav.mp3"), e.preload = "auto");
+                        const t = e.cloneNode();
+                        t.volume = .5, t.playbackRate = 1;
+                        const o = t.play();
+                        return void(o && o.catch && o.catch(() => {}))
+                    }
+                    if (c - o < 100) return;
+                    o = c, t || (t = new Audio("audio/scroll.mp3"), t.preload = "auto");
+                    const l = "up" === window.__scrollOrbitDir ? "up" : "down";
+                    if (a || i(), (e => {
+                            if (!a || !a.buf) return !1;
+                            try {
+                                "suspended" === a.ctx.state && a.ctx.resume();
+                                const t = a.ctx.createBufferSource();
+                                t.buffer = a.buf, t.playbackRate.value = "up" === e ? 1.12 : .88;
+                                const n = a.ctx.createGain();
+                                return n.gain.value = 3 * r[e], t.connect(n), n.connect(a.out), t.start(0), !0
+                            } catch (e) {
+                                return !1
+                            }
+                        })(l)) return;
+                    const d = t.cloneNode();
+                    d.playbackRate = "up" === l ? 1.12 : .88, d.volume = Math.min(1, 3 * r[l]);
+                    const u = d.play();
+                    u && u.catch && u.catch(() => {})
+                } catch (e) {}
+            };
+        window.playNavSound = () => s("nav"), window.playScrollOrbitSound = () => s("scroll");
+        const c = () => {
+            try {
+                i(), a && "suspended" === a.ctx.state && a.ctx.resume()
+            } catch (e) {}
+            try {
+                e || (e = new Audio("audio/nav.mp3"), e.preload = "auto", e.load()), t || (t = new Audio("audio/scroll.mp3"), t.preload = "auto", t.load())
+            } catch (e) {}
+            document.removeEventListener("pointerdown", c, !0)
+        };
+        document.addEventListener("pointerdown", c, !0)
+    })(), (() => {
+        const e = e => {
+                const t = document.getElementById(e);
+                if (!t || matchMedia("(max-width:900px)").matches) return void(t && (t.style.paddingBottom = ""));
+                t.style.paddingBottom;
+                t.style.paddingBottom = "0px";
+                const n = t.getBoundingClientRect().top + scrollY,
+                    o = n + t.offsetHeight,
+                    r = (scrollY, innerHeight, n - (() => {
+                        const e = document.querySelector(".site-header");
+                        return (e ? e.getBoundingClientRect().height : 68) + 28
+                    })() + innerHeight);
+                let a = Math.ceil(r - o + 8);
+                a = Math.max(80, Math.min(a, Math.floor(.55 * innerHeight))), t.style.paddingBottom = a + "px"
+            },
+            t = () => {
+                e("about")
+            };
+        window.__fillAboutBA = t, "complete" === document.readyState ? setTimeout(t, 50) : addEventListener("load", () => setTimeout(t, 50)), addEventListener("resize", () => {
+            clearTimeout(window.__fillAboutBA_t), window.__fillAboutBA_t = setTimeout(t, 120)
+        })
+    })(), (() => {
+        const e = () => {
+                const e = document.querySelector(".site-header");
+                return (e ? e.getBoundingClientRect().height : 68) + 28
+            },
+            t = e => {
+                const t = Math.max(0, document.documentElement.scrollHeight - innerHeight),
+                    n = Math.max(0, Math.min(Math.round(e), t));
+                Math.abs(n - (window.scrollY || 0)) > .9 * innerHeight && (window.__tmJumpUntil = performance.now() + 1500), window.__lenis && "function" == typeof window.__lenis.scrollTo ? window.__lenis.scrollTo(n, {
+                    duration: 1.15,
+                    immediate: !1
+                }) : scrollTo({
+                    top: n,
+                    behavior: "smooth"
+                })
+            },
+            n = e => e.getBoundingClientRect().top + scrollY,
+            o = o => {
+                if ("findme" === o && "function" == typeof window.__frameFindMe && window.__frameFindMe()) return;
+                if ("about" === o) return (() => {
+                    const o = document.getElementById("about");
+                    if (!o) return;
+                    try {
+                        window.__fillAboutBA && window.__fillAboutBA()
+                    } catch (e) {}
+                    if ("function" == typeof window.__frameAbout && window.__frameAbout()) return;
+                    const r = o.querySelector(".section-kicker");
+                    t(n(r || o) - e() - 40)
+                })();
+                if ("services" === o) return (() => {
+                    const o = document.getElementById("services");
+                    if (!o) return;
+                    if ("function" == typeof window.__frameServices && document.getElementById("sv")) return window.__frameServices();
+                    try {
+                        window.__servicesReset && window.__servicesReset()
+                    } catch (e) {}
+                    const r = o.querySelector(".section-kicker") || o.querySelector(".section-heading-scroll") || o;
+                    t(n(r) - e()), setTimeout(() => {
+                        try {
+                            window.__updateActiveNav && window.__updateActiveNav()
+                        } catch (e) {}
+                    }, 400)
+                })();
+                if ("beforeafter" === o) return (() => {
+                    const o = document.getElementById("beforeafter");
+                    if (!o) return;
+                    try {
+                        window.__fillAboutBA && window.__fillAboutBA()
+                    } catch (e) {}
+                    const r = o.querySelector(".section-kicker"),
+                        a = o.querySelector(".ba-viewer") || o.querySelector(".ba-layout");
+                    let i = n(r || o);
+                    a && (i = Math.min(i, n(a))), t(i - e() - 8)
+                })();
+                if ("contact" === o) return (() => {
+                    const e = document.getElementById("contact");
+                    if (!e) return;
+                    const o = parseFloat(getComputedStyle(e).scrollMarginTop) || 0,
+                        r = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+                    t(Math.max(0, n(e) - o - r)), setTimeout(() => {
+                        try {
+                            window.__updateActiveNav && window.__updateActiveNav()
+                        } catch (e) {}
+                    }, 400)
+                })();
+                if ("brief" === o || "process" === o) {
+                    const e = document.getElementById(o);
+                    return void(e && (t(n(e) + 2), setTimeout(() => {
+                        try {
+                            window.__updateActiveNav && window.__updateActiveNav()
+                        } catch (e) {}
+                    }, 400)))
+                }
+                if ("cinema" === o) {
+                    const e = document.getElementById("cinema");
+                    return void(e && (t(n(e) + 2), setTimeout(() => {
+                        try {
+                            window.__updateActiveNav && window.__updateActiveNav()
+                        } catch (e) {}
+                    }, 400)))
+                }
+                if ("home" === o) return t(0), void setTimeout(() => {
+                    try {
+                        window.__updateActiveNav && window.__updateActiveNav()
+                    } catch (e) {}
+                }, 350);
+                if ("work" === o && "function" == typeof window.__frameWork && document.getElementById("ws")) return window.__frameWork();
+                const r = document.getElementById(o);
+                r && ((o => {
+                    if (!o) return;
+                    const r = o.querySelector(".section-kicker"),
+                        a = o.querySelector(".section-heading-scroll") || o.querySelector(".section-title") || o.querySelector("h2");
+                    t(n(r || a || o) - e())
+                })(r), setTimeout(() => {
+                    try {
+                        window.__updateActiveNav && window.__updateActiveNav()
+                    } catch (e) {}
+                }, 400))
+            };
+        window.__frameSection = o, document.querySelectorAll("#nav a[href^='#']").forEach(e => {
+            e.addEventListener("click", t => {
+                const n = (e.getAttribute("href") || "").replace(/^#/, "");
+                if (n && (document.getElementById(n) || "home" === n)) {
+                    t.preventDefault();
+                    try {
+                        window.playNavSound && window.playNavSound()
+                    } catch (e) {}
+                    history.pushState(null, "", "#" + n), requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            setTimeout(() => o(n), 30)
+                        })
+                    })
+                }
+            }, !0)
+        })
+    })(), addEventListener("scroll", y, {
+        passive: !0
+    }), document.addEventListener("click", e => {
+        u?.contains(e.target) || d?.contains(e.target) || y()
+    });
+    const w = document.querySelectorAll(".reveal");
+    if ("IntersectionObserver" in window) {
+        const e = new IntersectionObserver(t => t.forEach(t => {
+            t.isIntersecting && (t.target.classList.add("visible"), e.unobserve(t.target))
+        }), {
+            threshold: .12
+        });
+        w.forEach(t => e.observe(t))
+    } else w.forEach(e => e.classList.add("visible"));
+    document.querySelector(".about-photo"), document.getElementById("about");
+    document.querySelectorAll(".logo-img").forEach(e => {
+        e.addEventListener("error", () => {
+            const t = document.createElement("span");
+            t.className = "logo-mark", t.textContent = "TM", e.replaceWith(t)
+        }, {
+            once: !0
+        })
+    }), document.querySelectorAll(".slides img").forEach(e => {
+        e.addEventListener("error", () => e.closest("figure")?.classList.add("is-missing"), {
+            once: !0
+        })
+    }), document.querySelectorAll(".slider").forEach(e => {
+        const n = e.querySelector(".slides");
+        let o = [...e.querySelectorAll(".slides>figure")];
+        const r = e.querySelector(".prev"),
+            a = e.querySelector(".next"),
+            i = e.querySelector(".dots");
+        if (!n || !o.length) return;
+        let s = 0,
+            l = !1,
+            d = !1,
+            u = !0,
+            m = null,
+            cn = !("IntersectionObserver" in window);
+        const h = e.classList.contains("video-slider") && e.querySelector("video") ? 2147e6 : +e.dataset.delay || 4e3,
+            p = () => o.length > 1 && u && !l && !d && !document.hidden;
+        e.setAttribute("role", "region"), e.setAttribute("aria-roledescription", "carousel"), e.tabIndex = 0;
+        const g = () => {
+                o.forEach((e, t) => {
+                    const n = t === s;
+                    e.classList.toggle("is-active", n), e.toggleAttribute("inert", !n), e.setAttribute("aria-hidden", String(!n)), ((e, t) => {
+                        if (!t || !cn) return void e.style.removeProperty("--media-bg");
+                        const n = e.querySelector("img"),
+                            o = n && (n.currentSrc || n.src) || "";
+                        o && e.style.setProperty("--media-bg", `url("${o.replace(/"/g,"%22")}")`)
+                    })(e, (e => e === s || e === (s + 1) % o.length || e === (s - 1 + o.length) % o.length)(t));
+                    const r = o.length;
+                    let a = t - s;
+                    a > r / 2 ? a -= r : a < -r / 2 && (a += r);
+                    const i = Math.max(-2, Math.min(2, a));
+                    e.style.setProperty("--o", i), e.style.setProperty("--a", Math.abs(i)), e.style.setProperty("--v", Math.abs(i) <= 1 ? 1 : 0)
+                }), i?.querySelectorAll("button").forEach((e, t) => {
+                    e.classList.toggle("active", t === s), t === s ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current")
+                })
+            },
+            f = () => {
+                clearInterval(m), m = null, p() && (m = setInterval(() => {
+                    p() && v(s + 1)
+                }, h))
+            };
+
+        function v(e, t = !1) {
+            s = (e + o.length) % o.length, n.style.transform = `translate3d(${100*-s}%,0,0)`, g(), t && f()
+        }
+        const y = () => {
+            i && (i.textContent = "", o.forEach((e, n) => {
+                const o = document.createElement("button");
+                o.type = "button", o.dataset.n = n + 1, o.setAttribute("aria-label", c[t() ? "ar" : "en"].slide(n + 1)), o.addEventListener("click", e => {
+                    e.preventDefault(), e.stopPropagation(), v(n, !0)
+                }), i.appendChild(o)
+            }))
+        };
+        y(), e.addEventListener("tm:refresh", () => {
+            const t = o[s];
+            o = [...e.querySelectorAll(".slides>figure")], s = Math.max(0, o.indexOf(t)), y(), v(s)
+        }), r?.addEventListener("click", e => {
+            e.preventDefault(), e.stopPropagation(), v(s - 1, !0)
+        }), a?.addEventListener("click", e => {
+            e.preventDefault(), e.stopPropagation(), v(s + 1, !0)
+        }), e.addEventListener("click", t => {
+            if (o.length < 2 || t.target.closest("a,button,.dots")) return;
+            const n = e.getBoundingClientRect(),
+                r = (t.clientX - n.left) / n.width;
+            r < .15 ? v(s - 1, !0) : r > .85 && v(s + 1, !0)
+        }), e.addEventListener("pointerenter", e => {
+            "mouse" === e.pointerType && (l = !0, f())
+        }), e.addEventListener("pointerleave", e => {
+            "mouse" === e.pointerType && (l = !1, f())
+        }), e.addEventListener("focusin", () => {
+            l = !0, f()
+        }), e.addEventListener("focusout", () => {
+            l = !1, f()
+        }), e.addEventListener("keydown", e => {
+            "ArrowRight" === e.key && (e.preventDefault(), v(s + 1, !0)), "ArrowLeft" === e.key && (e.preventDefault(), v(s - 1, !0))
+        });
+        let w = null,
+            b = null;
+        e.addEventListener("touchstart", e => {
+            w = e.changedTouches[0].clientX, b = e.changedTouches[0].clientY, d = !0
+        }, {
+            passive: !0
+        }), e.addEventListener("touchend", e => {
+            if (null !== w) {
+                const t = e.changedTouches[0].clientX - w,
+                    n = e.changedTouches[0].clientY - b;
+                Math.abs(t) > 45 && Math.abs(t) > 1.2 * Math.abs(n) && v(s + (t < 0 ? 1 : -1), !0)
+            }
+            w = b = null, d = !1, f()
+        }, {
+            passive: !0
+        }), e.addEventListener("touchcancel", () => {
+            w = b = null, d = !1, f()
+        }, {
+            passive: !0
+        }), "IntersectionObserver" in window ? (new IntersectionObserver(e => {
+            u = e[0].isIntersecting, f()
+        }, {
+            threshold: .2
+        }).observe(e), new IntersectionObserver(e => {
+            const t = e.some(e => e.isIntersecting);
+            t !== cn && (cn = t, g())
+        }, {
+            rootMargin: "100% 0px"
+        }).observe(e)) : cn = !0, document.addEventListener("visibilitychange", f), v(0), f()
+    });
+    const b = document.getElementById("mediaLightbox"),
+        E = document.getElementById("lightboxImage"),
+        L = document.querySelector(".lightbox-close"),
+        x = document.querySelector(".lightbox-prev"),
+        A = document.querySelector(".lightbox-next"),
+        M = document.getElementById("lightboxCount");
+    let _ = null,
+        S = [],
+        q = 0,
+        T = 0;
+    const k = () => {
+        try {
+            const e = performance.now();
+            if (e - T < 280) return;
+            T = e, window.__openAudio || (window.__openAudio = new Audio("audio/open.mp3"), window.__openAudio.preload = "auto", window.__openAudio.volume = .55);
+            const t = window.__openAudio;
+            t.pause(), t.currentTime = 0;
+            const n = t.play();
+            n && n.catch && n.catch(() => {})
+        } catch (e) {}
+    };
+    window.playOpenSound = k;
+    const I = () => {
+            b?.classList.contains("open") && (b.classList.remove("open"), b.setAttribute("aria-hidden", "true"), document.body.classList.remove("lightbox-open"), E?.removeAttribute("src"), M && (M.textContent = ""), _?.focus?.(), _ = null, S = [], q = 0)
+        },
+        B = (e, t = !1) => {
+            if (!S.length || !E) return;
+            q = (e + S.length) % S.length;
+            const n = S[q];
+            E.classList.add("lb-swap"), setTimeout(() => {
+                E.src = n.src, E.alt = n.alt, E.classList.remove("lb-swap")
+            }, 140), M && (M.textContent = String(q + 1).padStart(2, "0") + " / " + String(S.length).padStart(2, "0")), t && k()
+        },
+        P = e => {
+            const t = e.dataset.full || e.querySelector("img")?.src;
+            if (!t || !b || !E) return;
+            if (b.classList.contains("open") && _ === e) return;
+            _ = e, S = (e => [...(e.closest(".gallery-card") || document.getElementById("work") || document).querySelectorAll(".media-open")].filter(e => !(!e.dataset.full && !e.querySelector("img")?.src)).map(e => ({
+                src: e.dataset.full || e.querySelector("img")?.src,
+                alt: e.querySelector("img")?.alt || "Tiamo Mohamad artwork",
+                el: e
+            })))(e), q = Math.max(0, S.findIndex(n => n.el === e || n.src === t)), q < 0 && (q = 0), S.length || (S = [{
+                src: t,
+                alt: e.querySelector("img")?.alt || "Tiamo Mohamad artwork",
+                el: e
+            }], q = 0), E.src = S[q].src, E.alt = S[q].alt, E.classList.remove("lb-swap"), M && (M.textContent = String(q + 1).padStart(2, "0") + " / " + String(S.length).padStart(2, "0"));
+            const n = S.length > 1;
+            x && (x.style.display = n ? "" : "none"), A && (A.style.display = n ? "" : "none"), b.classList.add("open"), b.setAttribute("aria-hidden", "false"), document.body.classList.add("lightbox-open"), k(), setTimeout(() => L?.focus(), 60)
+        };
+    document.addEventListener("click", e => {
+        const t = e.target.closest?.(".media-open");
+        t && (e.preventDefault(), e.stopPropagation(), P(t))
+    }), x?.addEventListener("click", e => {
+        e.stopPropagation(), B(q - 1, !0)
+    }), A?.addEventListener("click", e => {
+        e.stopPropagation(), B(q + 1, !0)
+    }), b?.addEventListener("click", e => {
+        e.target === b && I()
+    }), L?.addEventListener("click", I), document.addEventListener("keydown", e => {
+        "Escape" === e.key && (I(), y()), b?.classList.contains("open") && ("ArrowRight" === e.key && (e.preventDefault(), B(q + 1, !0)), "ArrowLeft" === e.key && (e.preventDefault(), B(q - 1, !0)), "Tab" === e.key && (e.preventDefault(), L?.focus()))
+    });
+    let C = 0;
+    b?.addEventListener("touchstart", e => {
+        C = e.touches[0].clientX
+    }, {
+        passive: !0
+    }), b?.addEventListener("touchend", e => {
+        if (!b.classList.contains("open")) return;
+        const t = e.changedTouches[0].clientX - C;
+        Math.abs(t) > 50 && B(q + (t < 0 ? 1 : -1), !0)
+    }, {
+        passive: !0
+    });
+    const F = [{
+            card: 0,
+            prefix: "images/pm",
+            exts: ["webp", "jpg", "png"],
+            alt: "Photo manipulation"
+        }, {
+            card: 2,
+            prefix: "images/project",
+            exts: ["webp", "jpg", "png"],
+            alt: "Advertising project"
+        }],
+        H = {};
+    (() => {
+        const e = [...document.querySelectorAll(".gallery-card")],
+            n = e => {
+                const t = /(\d*)\.[a-z0-9]+(?:\?.*)?$/i.exec(e || "");
+                return t && t[1] ? +t[1] : 0
+            },
+            o = async o => {
+                const r = e[o.card],
+                    a = r && r.querySelector(".slider"),
+                    i = a && a.querySelector(".slides");
+                if (!i) return;
+                const s = [...i.querySelectorAll(":scope > figure")],
+                    c = new Set(s.map(e => n(e.querySelector("img")?.getAttribute("src"))));
+                let l = s.length,
+                    d = Math.max(0, ...c) + 4;
+                const u = [];
+                for (; l < 30;) {
+                    const e = [];
+                    for (let t = 1; t <= Math.min(d, 30); t++) c.has(t) || e.push(t);
+                    if (!e.length) break;
+                    e.forEach(e => c.add(e));
+                    const t = (await Promise.all(e.map(async e => {
+                        const t = await Promise.all(o.exts.map(t => {
+                                return n = o.prefix + e + "." + t, new Promise(e => {
+                                    const t = new Image;
+                                    t.onload = () => e(t.naturalWidth > 0), t.onerror = () => e(!1), t.src = n
+                                });
+                                var n
+                            })),
+                            n = t.indexOf(!0);
+                        return n < 0 ? null : {
+                            n: e,
+                            url: o.prefix + e + "." + o.exts[n]
+                        }
+                    }))).filter(Boolean);
+                    if (!t.length) break;
+                    t.forEach(e => {
+                        l < 30 && (u.push(e), l++)
+                    }), d = Math.max(d, ...t.map(e => e.n)) + 4
+                }
+                u.length && (u.sort((e, t) => e.n - t.n).forEach(e => {
+                    const r = ((e, n) => {
+                            const o = document.createElement("figure"),
+                                r = document.createElement("img");
+                            if (r.src = n.url, r.alt = e.alt + " " + n.n, r.decoding = "async", e.reel) {
+                                const a = H[e.prefix.split("/").pop() + n.n] || "https://www.facebook.com/tiamo.mohamad/";
+                                o.className = "video-frame";
+                                const i = document.createElement("a");
+                                i.href = a, i.target = "_blank", i.rel = "noopener noreferrer", i.setAttribute("aria-label", "Watch reel " + n.n);
+                                const s = document.createElement("i");
+                                s.textContent = "▶";
+                                const c = document.createElement("strong");
+                                c.dataset.en = "WATCH REEL", c.dataset.ar = "شاهد الريل", c.textContent = t() ? "شاهد الريل" : "WATCH REEL", i.append(r, s, c), o.appendChild(i)
+                            } else {
+                                const e = document.createElement("button");
+                                e.className = "media-open", e.type = "button", e.dataset.full = n.url, e.setAttribute("aria-label", "Open photo"), e.appendChild(r), o.appendChild(e)
+                            }
+                            return o
+                        })(o, e),
+                        a = [...i.querySelectorAll(":scope > figure")].find(t => n(t.querySelector("img")?.getAttribute("src")) > e.n);
+                    a ? i.insertBefore(r, a) : i.appendChild(r)
+                }), a.dispatchEvent(new Event("tm:refresh")))
+            }, r = () => F.forEach(e => {
+                o(e).catch(() => {})
+            }), a = document.querySelector(".gallery-grid");
+        if (a && "IntersectionObserver" in window) {
+            const e = new IntersectionObserver(t => {
+                t.some(e => e.isIntersecting) && (e.disconnect(), r())
+            }, {
+                rootMargin: "200px 0px"
+            });
+            e.observe(a)
+        } else r()
+    })();
+    const O = document.querySelector(".cursor-glow");
+    if (O && matchMedia("(pointer:fine)").matches) {
+        let e = 0,
+            t = 0,
+            n = !1;
+        addEventListener("pointermove", o => {
+            e = o.clientX, t = o.clientY, n || (n = !0, requestAnimationFrame(() => {
+                O.style.transform = `translate(${e}px,${t}px) translate(-50%,-50%)`, O.style.opacity = "1", n = !1
+            }))
+        }, {
+            passive: !0
+        })
+    }
+    const R = document.getElementById("particles"),
+        W = R?.getContext("2d");
+    if (R && W) {
+        let e = [],
+            t = 0,
+            n = 0,
+            o = 0,
+            r = !1;
+        const a = () => {
+                const n = Math.min(devicePixelRatio || 1, 1.5);
+                R.width = innerWidth * n, R.height = innerHeight * n, R.style.width = innerWidth + "px", R.style.height = innerHeight + "px", W.setTransform(n, 0, 0, n, 0, 0), e = Array.from({
+                    length: Math.min(28, Math.floor(innerWidth / 40))
+                }, () => ({
+                    x: Math.random() * innerWidth,
+                    y: Math.random() * innerHeight,
+                    r: 1.3 * Math.random() + .3,
+                    vx: .18 * (Math.random() - .5),
+                    vy: .18 * (Math.random() - .5)
+                })), t = innerWidth
+            },
+            i = () => {
+                r && (W.clearRect(0, 0, innerWidth, innerHeight), W.fillStyle = "rgba(181,140,255,.45)", e.forEach(e => {
+                    e.x += e.vx, e.y += e.vy, (e.x < 0 || e.x > innerWidth) && (e.vx *= -1), (e.y < 0 || e.y > innerHeight) && (e.vy *= -1), W.beginPath(), W.arc(e.x, e.y, e.r, 0, 2 * Math.PI), W.fill()
+                }), n = requestAnimationFrame(i))
+            },
+            s = () => {
+                r || (r = !0, a(), cancelAnimationFrame(n), n = requestAnimationFrame(i))
+            };
+        window.__startMainParticles = s, document.getElementById("enterGate") && document.body.classList.contains("gate-locked") || setTimeout(s, 120), addEventListener("resize", () => {
+            clearTimeout(o), o = setTimeout(() => {
+                r && innerWidth !== t && a()
+            }, 150)
+        }), document.addEventListener("visibilitychange", () => {
+            document.hidden ? cancelAnimationFrame(n) : r && (cancelAnimationFrame(n), n = requestAnimationFrame(i))
+        })
+    } {
+        const e = document.getElementById("about");
+        e && e.classList.add("about-in"), ["services", "work", "beforeafter"].forEach(e => {
+            const t = document.getElementById(e),
+                n = t && t.querySelector(".section-title, .ba-copy");
+            if (!t || !n) return;
+            if (!("IntersectionObserver" in window)) return void t.classList.add("title-in");
+            const o = new IntersectionObserver(e => {
+                e.some(e => e.isIntersecting) && (t.classList.add("title-in"), o.disconnect())
+            }, {
+                rootMargin: "0px 0px -12% 0px",
+                threshold: 0
+            });
+            o.observe(n)
+        })
+    } {
+        const e = document.getElementById("tmOrb");
+        if (e) {
+            const n = document.querySelector(".core-hint"),
+                o = document.getElementById("tmMini"),
+                r = [...e.querySelectorAll(".ico-eq i")],
+                a = o ? [...o.querySelectorAll(".mm-eq i")] : [],
+                i = "audio/theme.mp3",
+                s = .4,
+                c = /^https?:$/.test(location.protocol),
+                l = [0, 2, 4, 7, 12],
+                d = [1, 3, 6, 10],
+                u = {
+                    en: {
+                        play: "Play music",
+                        pause: "Pause music",
+                        tracks: "Music tracks"
+                    },
+                    ar: {
+                        play: "تشغيل الموسيقى",
+                        pause: "إيقاف الموسيقى",
+                        tracks: "تراكات الموسيقى"
+                    }
+                };
+            let m = null,
+                h = null,
+                p = null,
+                g = null,
+                f = null;
+            const v = window.__tmMusic = {
+                playing: !1,
+                data: null,
+                beat: 0
+            };
+            let X = i;
+            let y = !1,
+                w = 0,
+                b = 0,
+                E = 0,
+                L = 0,
+                x = 0,
+                A = !0,
+                M = !1;
+            const _ = new Float32Array(l.length + d.length).fill(.5),
+                S = () => {
+                    const n = u[t() ? "ar" : "en"];
+                    e.setAttribute("aria-label", y ? n.pause : n.play), o && o.setAttribute("aria-label", n.tracks)
+                },
+                q = () => {
+                    if (!o) return;
+                    const e = !!((y || v.held) && !A);
+                    o.classList.toggle("show", e), o.tabIndex = e ? 0 : -1
+                },
+                T = () => {
+                    M = !0, n && n.classList.remove("show")
+                },
+                k = t => {
+                    y = t, v.playing = t, t && (v.held = !1), t || (v.beat = 0, v.data = null), e.classList.toggle("is-playing", t), e.setAttribute("aria-pressed", t ? "true" : "false"), t || (e.classList.remove("is-buffering"), e.style.removeProperty("--beat"), e.style.removeProperty("--sway"), e.style.removeProperty("--spin"), o && (o.classList.remove("is-live"), o.style.removeProperty("--beat"), o.style.removeProperty("--sway"), o.style.removeProperty("--spin")), r.concat(a).forEach(e => e.style.transform = ""));
+                    const n = t && !p;
+                    e.classList.toggle("no-fft", n), o && o.classList.toggle("no-fft", n), S(), q(), t && T(), document.dispatchEvent(new CustomEvent("tm-music", {
+                        detail: {
+                            playing: t
+                        }
+                    }))
+                },
+                I = () => {
+                    m || (m = new Audio, m.preload = "auto", m.loop = !0, m.src = X, m.setAttribute("playsinline", ""), m.addEventListener("waiting", () => y && e.classList.add("is-buffering")), m.addEventListener("playing", () => e.classList.remove("is-buffering")), m.addEventListener("error", () => {
+                        console.warn("Music file not found:", X), k(!1)
+                    }))
+                },
+                B = () => {
+                    if (!h && c) try {
+                        const e = window.AudioContext || window.webkitAudioContext;
+                        h = new e;
+                        const t = h.createMediaElementSource(m);
+                        p = h.createAnalyser(), p.fftSize = 128, p.smoothingTimeConstant = .6, p.minDecibels = -90, p.maxDecibels = -6, g = h.createGain(), g.gain.value = 0, t.connect(p), p.connect(g), g.connect(h.destination), f = new Uint8Array(p.frequencyBinCount)
+                    } catch (e) {
+                        h = p = g = f = null
+                    }
+                },
+                P = (e, t) => {
+                    if (g) {
+                        const n = h.currentTime;
+                        g.gain.cancelScheduledValues(n), g.gain.setValueAtTime(g.gain.value, n), g.gain.linearRampToValueAtTime(e, n + t / 1e3)
+                    } else {
+                        clearInterval(E);
+                        const n = m.volume,
+                            o = Math.max(1, Math.round(t / 40));
+                        let r = 0;
+                        E = setInterval(() => {
+                            r++, m.volume = Math.min(1, Math.max(0, n + (e - n) * r / o)), r >= o && clearInterval(E)
+                        }, 40)
+                    }
+                },
+                C = new Float32Array(l.length + d.length).fill(.3),
+                F = () => {
+                    if (!y || !p) return;
+                    p.getByteFrequencyData(f);
+                    const t = (e, t, n) => {
+                        const o = f[e] / 255;
+                        _[t] += .04 * (o - _[t]);
+                        const r = Math.max(n, Math.min(1, .5 + 2.4 * (o - _[t]) + .3 * (o - .5)));
+                        return C[t] += (r - C[t]) * (r > C[t] ? .5 : .13), C[t]
+                    };
+                    for (let e = 0; e < r.length; e++) r[e].style.transform = "scaleY(" + t(l[e], e, .24).toFixed(3) + ")";
+                    const n = o && o.classList.contains("show");
+                    for (let e = 0; e < a.length; e++) {
+                        const o = t(d[e], l.length + e, .3);
+                        n && (a[e].style.transform = "scaleY(" + o.toFixed(3) + ")")
+                    }
+                    const i = (f[0] + f[1] + f[2]) / 765,
+                        s = (f[6] + f[8] + f[10]) / 765,
+                        c = (f[16] + f[20] + f[24]) / 765;
+                    x = x < 0 ? i : x + .05 * (i - x);
+                    const u = Math.max(0, Math.min(1, 4.5 * (i - x)));
+                    L = Math.max(u, .88 * L);
+                    const m = 10 * (s - .35) + 6 * (L - .2),
+                        h = 8 * (c - .3) + 5 * (s - .35),
+                        g = Math.max(-7, Math.min(7, m)).toFixed(2),
+                        w = Math.max(-5, Math.min(5, h)).toFixed(2),
+                        E = L.toFixed(3);
+                    v.data = f, v.beat = L, e.style.setProperty("--beat", E), e.style.setProperty("--sway", g), e.style.setProperty("--spin", w), o && n && (o.style.setProperty("--beat", E), o.style.setProperty("--sway", g), o.style.setProperty("--spin", w), o.classList.add("is-live")), b = requestAnimationFrame(F)
+                },
+                H = () => {
+                    x = -1, cancelAnimationFrame(b), p && (b = requestAnimationFrame(F))
+                },
+                O = async () => {
+                    const e = ++w;
+                    I(), B(), m.volume = g ? 1 : 0, k(!0);
+                    try {
+                        h && "suspended" === h.state && await h.resume(), await m.play()
+                    } catch (t) {
+                        return void(e === w && k(!1))
+                    }
+                    e === w && (P(s, 1400), H())
+                }, R = (e = 800) => {
+                    const t = ++w;
+                    k(!1), cancelAnimationFrame(b), m && (P(0, e), setTimeout(() => {
+                        w === t && m && m.pause()
+                    }, e + 60))
+                }, W = () => y ? R() : O();
+            v.play = async n => {
+                if (!n) return O();
+                if (n === X && m) return void(y && !m.paused || await O());
+                if (y && m) {
+                    const e = ++w;
+                    if (P(0, 200), await new Promise(e => setTimeout(e, 220)), w !== e) return
+                }
+                X = n, m && (m.src = X);
+                return O()
+            }, v.pause = () => {
+                y && (v.held = !0, R())
+            };
+            v.stop = () => {
+                y && R()
+            }, v.el = () => m;
+            e.addEventListener("click", W), e.addEventListener("keydown", e => {
+                "Enter" !== e.key && " " !== e.key || (e.preventDefault(), W())
+            }), o && o.addEventListener("click", () => R()), document.addEventListener("visibilitychange", () => {
+                document.hidden && y && R(600)
+            }), new MutationObserver(S).observe(document.documentElement, {
+                attributes: !0,
+                attributeFilter: ["lang"]
+            }), "IntersectionObserver" in window && new IntersectionObserver(e => e.forEach(e => {
+                A = e.isIntersecting, q()
+            }), {
+                threshold: .2
+            }).observe(e), n && (setTimeout(() => {
+                M || y || n.classList.add("show")
+            }, 1600), setTimeout(() => {
+                y || n.classList.remove("show")
+            }, 14e3)), S()
+        }
+    }
+    const N = e.get("tiamo-lang"),
+        D = "ar" === N || "en" === N ? N : (navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en";
+    l?.addEventListener("click", () => m(t() ? "en" : "ar")), m(D), v(!0)
+})(), (() => {
+    const e = ["services", "work", "beforeafter"].map(e => document.getElementById(e)).filter(Boolean).map(e => ({
+        section: e,
+        heading: e.querySelector(".section-heading-scroll"),
+        current: 0,
+        max: "beforeafter" === e.id ? 76 : 56
+    })).filter(e => e.heading);
+    if (!e.length) return;
+    const t = (e, t, n) => Math.max(t, Math.min(n, e));
+    let n = window.scrollY || 0,
+        o = 0,
+        r = 0;
+    let a = 0;
+    const i = s => {
+            const c = t(a ? s - a : 16.7, 8, 50) / 16.7;
+            a = s;
+            const l = window.scrollY || 0,
+                d = (l - n) / c;
+            n = l, o = Math.abs(d) > .01 ? .55 * o + .45 * d : o * Math.pow(.86, c), Math.abs(o) < .02 && (o = 0);
+            const u = 1 - Math.pow(.78, c);
+            let m = 0 !== o;
+            e.forEach(e => {
+                const n = (e => {
+                        const n = window.innerHeight || 800,
+                            o = Math.min(e.bottom, n) - Math.max(e.top, 0);
+                        return o <= 0 ? 0 : t(o / Math.min(e.height || n, .6 * n), 0, 1)
+                    })(e.section.getBoundingClientRect()),
+                    r = t(2 * -o, -e.max, e.max) * n;
+                e.current += (r - e.current) * u, Math.abs(e.current) < .03 && 0 === r && (e.current = 0), 0 !== e.current && (m = !0), e.heading.style.setProperty("--tm-scroll-shift", e.current.toFixed(2) + "px")
+            }), m ? r = requestAnimationFrame(i) : (r = 0, a = 0)
+        },
+        s = () => {
+            r || (a = 0, r = requestAnimationFrame(i))
+        };
+    addEventListener("scroll", s, {
+        passive: !0
+    }), addEventListener("wheel", s, {
+        passive: !0
+    }), addEventListener("touchmove", s, {
+        passive: !0
+    }), addEventListener("resize", s, {
+        passive: !0
+    }), document.addEventListener("visibilitychange", () => {
+        o = 0, s()
+    })
+})(), (() => {
+    const e = document.getElementById("beforeafter"),
+        t = e && e.querySelector(".ba-stage");
+    if (!t) return;
+    const n = e.querySelector(".ba-card"),
+        o = t.querySelector(".ba-range"),
+        r = t.querySelector(".ba-tag-before"),
+        a = t.querySelector(".ba-tag-after"),
+        i = t.querySelector(".ba-img-before"),
+        s = t.querySelector(".ba-img-after"),
+        c = e.querySelector(".ba-thumbs"),
+        l = (e, t, n) => Math.max(t, Math.min(n, e)),
+        d = e => e < .5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2;
+    let u = 50,
+        m = 0,
+        h = !1,
+        p = !1;
+    const g = e => {
+            u = l(e, 0, 100), t.style.setProperty("--p", u.toFixed(2)), o.value = Math.round(u), r.classList.toggle("is-off", u < 16), a.classList.toggle("is-off", u > 84)
+        },
+        f = () => {
+            m && (cancelAnimationFrame(m), m = 0)
+        },
+        v = () => {
+            h || (h = !0, t.classList.add("touched")), void 0 !== E && E && (cancelAnimationFrame(E), E = 0), f()
+        },
+        y = e => {
+            const n = t.getBoundingClientRect();
+            g((e.clientX - n.left) / n.width * 100)
+        };
+    t.addEventListener("pointerdown", e => {
+        if ("mouse" !== e.pointerType || 0 === e.button) {
+            if (v(), p = !0, t.classList.add("is-dragging"), t.setPointerCapture) try {
+                t.setPointerCapture(e.pointerId)
+            } catch (e) {}
+            "mouse" === e.pointerType && y(e)
+        }
+    }), t.addEventListener("pointermove", e => {
+        p && y(e)
+    });
+    const w = () => {
+        p = !1, t.classList.remove("is-dragging")
+    };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(e => t.addEventListener(e, w)), o.addEventListener("input", () => {
+        v(), g(+o.value)
+    }), o.addEventListener("keydown", e => {
+        const t = {
+            ArrowLeft: -5,
+            ArrowDown: -5,
+            ArrowRight: 5,
+            ArrowUp: 5
+        } [e.key];
+        t ? (e.preventDefault(), v(), g(u + t)) : "Home" === e.key ? (e.preventDefault(), v(), g(0)) : "End" === e.key && (e.preventDefault(), v(), g(100))
+    }), matchMedia("(hover:hover) and (pointer:fine)").matches && (n.addEventListener("pointermove", e => {
+        if ("mouse" !== e.pointerType || p) return;
+        const t = n.getBoundingClientRect(),
+            o = (e.clientX - t.left) / t.width - .5,
+            r = (e.clientY - t.top) / t.height - .5;
+        n.classList.add("is-tilting"), n.style.setProperty("--ry", (7 * o).toFixed(2) + "deg"), n.style.setProperty("--rx", (6 * -r).toFixed(2) + "deg")
+    }), n.addEventListener("pointerleave", () => {
+        n.classList.remove("is-tilting"), n.style.setProperty("--rx", "0deg"), n.style.setProperty("--ry", "0deg")
+    }));
+    let b = 100,
+        E = 0;
+    const L = () => {
+            const e = t.getBoundingClientRect(),
+                n = window.innerHeight || 800,
+                o = .96 * n,
+                r = (n - e.height) / 2;
+            return l((o - e.top) / Math.max(1, o - r), 0, 1)
+        },
+        x = e => e < .55 ? 100 - 84 * d(e / .55) : 16 + 34 * d((e - .55) / .45),
+        A = () => {
+            if (E = 0, h) return;
+            const e = b - u;
+            Math.abs(e) < .08 ? g(b) : (g(u + .16 * e), E = requestAnimationFrame(A))
+        },
+        M = () => {
+            h || (b = x(L()), E || (E = requestAnimationFrame(A)))
+        };
+    if (addEventListener("scroll", M, {
+            passive: !0
+        }), addEventListener("resize", M, {
+            passive: !0
+        }), "IntersectionObserver" in window) {
+        const e = new IntersectionObserver(n => {
+            n.some(e => e.isIntersecting) && (e.disconnect(), t.classList.add("is-in"))
+        }, {
+            threshold: .35
+        });
+        e.observe(t)
+    } else t.classList.add("is-in");
+    const _ = e => {
+            if (!e) return Promise.resolve(!1);
+            const t = () => new Promise(t => {
+                const n = new Image;
+                n.onload = () => t(!0), n.onerror = () => t(!1), n.src = e
+            });
+            return "fetch" in window && "file:" !== location.protocol ? fetch(e, {
+                method: "HEAD"
+            }).then(e => e.ok, t) : t()
+        },
+        S = c ? Array.from(c.querySelectorAll(".ba-thumb")) : [];
+    let q = null,
+        T = !1;
+    const k = e => {
+            i.src = e.before, s.src = e.after, t.classList.add("has-img"), S.forEach(t => t.classList.toggle("is-active", t === e.el)), q = e, "function" == typeof Y && Y(), "function" == typeof j && j(!!c && c.classList.contains("is-settled"))
+        },
+        I = e => {
+            T || e === q || (T = !0, t.classList.add("is-switching"), t.classList.remove("has-img"), setTimeout(() => {
+                k(e), requestAnimationFrame(() => {
+                    t.classList.remove("is-switching"), v(), ((e, t = 850) => {
+                        f();
+                        let n = 0,
+                            o = u,
+                            r = performance.now();
+                        const a = i => {
+                            const s = l((i - r) / t, 0, 1);
+                            if (g(o + (e[n] - o) * d(s)), s >= 1) {
+                                if (n++, n >= e.length) return void(m = 0);
+                                o = e[n - 1], r = i
+                            }
+                            m = requestAnimationFrame(a)
+                        };
+                        m = requestAnimationFrame(a)
+                    })([55, 28, 50], 720), T = !1
+                })
+            }, 260))
+        },
+        B = ["webp", "jpg", "png"],
+        P = [],
+        C = e => +(/ba(\d+)-before/.exec(e.dataset.before || "") || [])[1] || 0,
+        F = e => String(e).padStart(2, "0"),
+        H = () => "ar" === document.documentElement.lang;
+    let O = null,
+        R = null,
+        W = null,
+        N = null;
+    c && (O = document.createElement("div"), O.className = "ba-pager", O.setAttribute("role", "group"), R = document.createElement("button"), R.type = "button", R.className = "ba-pg-btn", R.textContent = "‹", W = document.createElement("button"), W.type = "button", W.className = "ba-pg-btn", W.textContent = "›", N = document.createElement("span"), N.className = "ba-pg-num", O.append(R, N, W), c.after(O));
+    const D = () => c ? [...c.querySelectorAll(".ba-thumb")].map(e => e._pair).filter(Boolean) : [],
+        $ = () => {
+            O && (O.setAttribute("aria-label", H() ? "التنقل بين الصور" : "Browse pairs"), R.setAttribute("aria-label", H() ? "السابق" : "Previous pair"), W.setAttribute("aria-label", H() ? "التالي" : "Next pair"))
+        },
+        Y = () => {
+            if (!O) return;
+            const e = D(),
+                t = Math.max(0, e.indexOf(q));
+            O.classList.toggle("show", e.length > 1), N.innerHTML = "<b>" + F(t + 1) + "</b> / " + F(e.length)
+        },
+        z = e => {
+            const t = D();
+            if (t.length < 2) return;
+            const n = Math.max(0, t.indexOf(q));
+            I(t[(n + e + t.length) % t.length])
+        };
+    O && (R.addEventListener("click", () => z(-1)), W.addEventListener("click", () => z(1)), $(), new MutationObserver($).observe(document.documentElement, {
+        attributes: !0,
+        attributeFilter: ["lang"]
+    }));
+    const j = e => {
+            if (!c || !q) return;
+            const t = q.el,
+                n = c,
+                o = t.offsetLeft - (n.clientWidth - t.offsetWidth) / 2;
+            n.scrollWidth > n.clientWidth + 2 && n.scrollTo({
+                left: Math.max(0, o),
+                behavior: e ? "smooth" : "auto"
+            })
+        },
+        X = () => {
+            c && c.classList.toggle("is-scroll", c.scrollWidth > c.clientWidth + 2)
+        };
+    let G = !1;
+    const U = async e => {
+        const t = e._pair;
+        if (!t || e.style.backgroundImage) return;
+        const n = t.after.replace(/-after\.[a-z0-9]+$/i, "-thumb"),
+            o = await V(n, ["webp", "jpg"]);
+        e.style.backgroundImage || (e.style.backgroundImage = `url("${o||t.after}")`)
+    }, J = e => {
+        e.el._pair = e, e.el.addEventListener("click", () => I(e)), P.push(e), c && (P.length > 1 && c.classList.add("has-many"), e.el.style.setProperty("--i", Math.min(P.length - 1, 14)), X(), Y(), G && U(e.el))
+    };
+    if (c) {
+        const e = () => setTimeout(() => c.classList.add("is-settled"), 2250);
+        if ("IntersectionObserver" in window) {
+            const t = new IntersectionObserver(n => {
+                n.some(e => e.isIntersecting) && (t.disconnect(), G = !0, c.querySelectorAll(".ba-thumb").forEach(U), c.classList.add("is-in"), e())
+            }, {
+                rootMargin: "120px 0px",
+                threshold: 0
+            });
+            t.observe(c)
+        } else G = !0, c.classList.add("is-in"), e();
+        if ("ResizeObserver" in window) {
+            let e = 0;
+            new ResizeObserver(() => {
+                const t = c.clientWidth;
+                t && t !== e && (e = t, X(), j(!1))
+            }).observe(c)
+        }
+        let t = null,
+            n = !1;
+        c.addEventListener("pointerdown", e => {
+            "mouse" === e.pointerType && 0 === e.button && c.classList.contains("is-scroll") && (t = {
+                x: e.clientX,
+                left: c.scrollLeft
+            }, n = !1)
+        }), addEventListener("pointermove", e => {
+            if (!t) return;
+            const o = e.clientX - t.x;
+            Math.abs(o) > 5 && (n = !0, c.classList.add("is-dragging")), n && (c.scrollLeft = t.left - o)
+        });
+        const o = () => {
+            t && (t = null, c.classList.remove("is-dragging"), setTimeout(() => {
+                n = !1
+            }, 0))
+        };
+        addEventListener("pointerup", o), addEventListener("pointercancel", o), c.addEventListener("click", e => {
+            n && (e.stopPropagation(), e.preventDefault())
+        }, !0)
+    }
+    const V = async (e, t) => {
+        const n = (await Promise.all(t.map(t => _(e + "." + t)))).indexOf(!0);
+        return n < 0 ? "" : e + "." + t[n]
+    };
+    (async () => {
+        const qr = async e => {
+            const b = e.dataset.before.replace(/\.[a-z0-9]+$/i, ""),
+                a = e.dataset.after.replace(/\.[a-z0-9]+$/i, "");
+            let x = await V(b, ["webp"]),
+                y = x ? await V(a, ["webp"]) : "";
+            if (!x || !y) {
+                x = await V(b, ["jpg", "png"]), y = x ? await V(a, ["jpg", "png"]) : ""
+            }
+            return {
+                x: x,
+                y: y
+            }
+        };
+        if ((await Promise.all(S.slice().map(async e => {
+                const r = await qr(e);
+                return {
+                    el: e,
+                    before: r.x,
+                    after: r.y
+                }
+            }))).forEach(({
+                el: e,
+                before: t,
+                after: n
+            }) => {
+                t && n ? J({
+                    el: e,
+                    before: t,
+                    after: n
+                }) : e.remove()
+            }), P.length && k(P[0]), !c) return;
+        const e = new Set(S.map(C).filter(Boolean));
+        let t = Math.max(0, ...e) + 4;
+        for (; P.length < 30;) {
+            const n = [];
+            for (let o = 1; o <= Math.min(t, 30); o++) e.has(o) || n.push(o);
+            if (!n.length) break;
+            n.forEach(t => e.add(t));
+            const o = (await Promise.all(n.map(async e => {
+                const t = await V("images/ba" + e + "-before", B),
+                    n = t ? await V("images/ba" + e + "-after", B) : "";
+                return t && n ? {
+                    n: e,
+                    before: t,
+                    after: n
+                } : null
+            }))).filter(Boolean).sort((e, t) => e.n - t.n);
+            if (!o.length) break;
+            o.forEach(e => {
+                if (P.length >= 30) return;
+                const t = document.createElement("button");
+                t.className = "ba-thumb", t.type = "button", t.dataset.before = e.before, t.dataset.after = e.after, t.setAttribute("aria-label", "Before and after " + e.n);
+                const n = [...c.querySelectorAll(".ba-thumb")].find(t => C(t) > e.n);
+                n ? c.insertBefore(t, n) : c.appendChild(t), S.push(t);
+                const o = {
+                        el: t,
+                        before: e.before,
+                        after: e.after
+                    },
+                    r = !P.length;
+                J(o), r && k(o)
+            }), t = Math.max(t, ...o.map(e => e.n)) + 4
+        }
+    })(), b = x(L()), g(b)
+})(), (() => {
+    const e = e => String(e).padStart(2, "0");
+    document.querySelectorAll(".gallery-card .slider").forEach(t => {
+        const n = t.querySelector(".slides");
+        let o = n ? [...n.querySelectorAll(":scope > figure")] : [];
+        if (!o.length) return;
+        const r = e => {
+                const t = document.createElement("div");
+                return t.className = e, t.setAttribute("aria-hidden", "true"), t
+            },
+            a = r("stage-floor"),
+            i = r("stage-reflect"),
+            s = r("stage-count");
+        i.appendChild(document.createElement("i")), t.insertBefore(a, n), t.insertBefore(i, n);
+        const c = t.closest(".gallery-card")?.querySelector(".gallery-head");
+        c ? c.appendChild(s) : t.insertBefore(s, n);
+        const l = new Map,
+            d = e => e.querySelector("img, video"),
+            u = e => {
+                const t = d(e);
+                t && ("VIDEO" === t.tagName ? t.addEventListener("loadedmetadata", m, {
+                    once: !0
+                }) : t.complete || t.addEventListener("load", m, {
+                    once: !0
+                }))
+            },
+            m = () => {
+                const e = t.clientWidth;
+                t.clientHeight;
+                if (!e) return;
+                let n = 0;
+                const r = t.clientWidth || e;
+                o.forEach(e => {
+                    const t = (e => {
+                        const t = d(e);
+                        return t ? "VIDEO" === t.tagName ? t.videoWidth > 0 ? t.videoWidth / t.videoHeight : +t.dataset.ratio || 0 : t.naturalWidth > 0 && t.naturalHeight > 0 ? t.naturalWidth / t.naturalHeight : 0 : 0
+                    })(e);
+                    if (!t) return;
+                    const o = d(e),
+                        a = (parseFloat(getComputedStyle(e).paddingLeft) || 0) + (o && parseFloat(getComputedStyle(o).paddingLeft) || 0);
+                    let i = r * (t >= 1 ? .9 : .78) - 2 * a,
+                        s = i / t;
+                    const c = window.innerWidth <= 560 ? 420 : window.innerWidth <= 900 ? 460 : 520;
+                    s > c && (s = c, i = s * t);
+                    const u = i + 2 * a,
+                        m = s + 2 * a,
+                        h = 8,
+                        p = 8 + m + Math.min(40, Math.max(24, .18 * s)) + 8;
+                    l.set(e, {
+                        left: (r - u) / 2,
+                        top: h,
+                        w: u,
+                        h: m,
+                        iw: i,
+                        ih: s,
+                        p: a,
+                        need: p
+                    }), e.style.setProperty("--fw", u.toFixed(1) + "px"), e.style.setProperty("--fh", m.toFixed(1) + "px"), e.style.setProperty("--ft", h.toFixed(1) + "px"), n++
+                }), n && t.classList.add("is-adaptive", "is-fit"), g(!0)
+            };
+        let h = null,
+            p = 0;
+        const g = n => {
+            const r = Math.max(0, o.findIndex(e => e.classList.contains("is-active"))),
+                a = o[r],
+                i = l.get(a);
+            if (s.innerHTML = '<div class="sc-pill"><b>' + e(r + 1) + '</b><i class="sc-rail">' + o.map((e, t) => "<u" + (t === r ? ' class="on"' : "") + "></u>").join("") + "</i><span>" + e(o.length) + "</span></div>", !i) return;
+            i.need && (t.style.height = Math.round(i.need) + "px");
+            const c = () => {
+                const e = t.clientWidth,
+                    n = t.clientHeight || i.need || 300,
+                    o = i.top + i.h - i.p,
+                    r = Math.max(0, Math.min(.22 * i.ih, n - o - 8, 40)),
+                    s = d(a),
+                    c = s ? "VIDEO" === s.tagName ? s.dataset.frame || "" : s.currentSrc || s.src : "";
+                t.style.setProperty("--rx", (i.left + i.p).toFixed(1) + "px"), t.style.setProperty("--ry", (o + 4).toFixed(1) + "px"), t.style.setProperty("--rw", i.iw.toFixed(1) + "px"), t.style.setProperty("--rh", r.toFixed(1) + "px"), t.style.setProperty("--ih", i.ih.toFixed(1) + "px"), t.style.setProperty("--fcx", (e / 2).toFixed(1) + "px"), t.style.setProperty("--fb", o.toFixed(1) + "px"), t.style.setProperty("--rimg", c ? 'url("' + c.replace(/"/g, "%22") + '")' : "none")
+            };
+            n || null === h ? (c(), t.classList.add("stage-on")) : h !== a && (t.classList.remove("stage-on"), clearTimeout(p), p = setTimeout(() => {
+                c(), t.classList.add("stage-on")
+            }, 280)), h = a
+        };
+        o.forEach(u), t.addEventListener("tm:refresh", () => {
+            o = [...n.querySelectorAll(":scope > figure")], o.forEach(u), m()
+        }), new MutationObserver(() => g(!1)).observe(n, {
+            attributes: !0,
+            subtree: !0,
+            attributeFilter: ["class"]
+        }), "ResizeObserver" in window ? new ResizeObserver(m).observe(t) : addEventListener("resize", m), m()
+    })
+})(), (() => {
+    const e = document.getElementById("services"),
+        t = e && e.querySelector(".service-grid");
+    if (!t) return;
+    const n = [...t.querySelectorAll(":scope > article")],
+        o = n.length;
+    if (o < 3) return;
+    const r = matchMedia("all"),
+        a = {
+            en: {
+                region: "Services",
+                prev: "Previous service",
+                next: "Next service",
+                dot: e => "Service " + e
+            },
+            ar: {
+                region: "الخدمات",
+                prev: "الخدمة السابقة",
+                next: "الخدمة التالية",
+                dot: e => "الخدمة " + e
+            }
+        };
+    let i = 0,
+        s = !1,
+        c = !1,
+        l = !1,
+        d = null,
+        u = !1,
+        m = null;
+    n.forEach(e => {
+        const t = document.createElement("i");
+        t.className = "wh-bar", t.setAttribute("aria-hidden", "true"), e.appendChild(t)
+    });
+    const h = document.createElement("div");
+    h.className = "wheel-rail";
+    const p = (e, t) => {
+            const n = document.createElement("button");
+            return n.type = "button", n.className = e, n.textContent = t, n
+        },
+        g = p("wheel-arrow", "▲"),
+        f = p("wheel-arrow", "▼"),
+        v = n.map((e, t) => {
+            const n = p("wheel-tick", "");
+            return n.addEventListener("click", () => L(t)), n
+        });
+    h.append(g, ...v, f), t.appendChild(h);
+    const y = () => {
+            const e = a["ar" === document.documentElement.lang ? "ar" : "en"];
+            t.setAttribute("aria-label", e.region), g.setAttribute("aria-label", e.prev), f.setAttribute("aria-label", e.next), v.forEach((t, n) => t.setAttribute("aria-label", e.dot(n + 1)))
+        },
+        w = () => {
+            r.matches ? (t.tabIndex = 0, t.setAttribute("role", "region"), t.setAttribute("aria-roledescription", "carousel")) : (t.removeAttribute("tabindex"), t.removeAttribute("role"), t.removeAttribute("aria-roledescription"))
+        },
+        b = () => t.classList.toggle("is-paused", !(r.matches && l && !s && !c && !document.hidden && !d && !m)),
+        E = () => {
+            n.forEach((e, t) => {
+                let n = t - i;
+                n > o / 2 ? n -= o : n < -o / 2 && (n += o);
+                const r = Math.max(-3, Math.min(3, n));
+                e.style.setProperty("--o", r), e.style.setProperty("--a", Math.min(2, Math.abs(r))), e.classList.toggle("is-far", Math.abs(r) > 2.1), e.classList.toggle("is-active", t === i), t === i ? e.setAttribute("aria-current", "true") : e.removeAttribute("aria-current")
+            }), v.forEach((e, t) => e.classList.toggle("active", t === i))
+        };
+
+    function L(e) {
+        i = (e % o + o) % o, E()
+    }
+    window.__servicesGo = L, window.__servicesReset = () => L(0), n.forEach((e, t) => e.addEventListener("click", () => {
+        r.matches && !u && t !== i && L(t)
+    })), g.addEventListener("click", () => L(i - 1)), f.addEventListener("click", () => L(i + 1)), t.addEventListener("animationend", e => {
+        "whFill" === e.animationName && e.target.parentElement === n[i] && L(i + 1)
+    }), t.addEventListener("pointerenter", e => {
+        "mouse" === e.pointerType && (s = !0, b())
+    }), t.addEventListener("pointerleave", e => {
+        "mouse" === e.pointerType && (s = !1, b())
+    }), t.addEventListener("focusin", () => {
+        c = !0, b()
+    }), t.addEventListener("focusout", () => {
+        c = !1, b()
+    }), t.addEventListener("keydown", e => {
+        r.matches && ("ArrowDown" !== e.key && "ArrowRight" !== e.key || (e.preventDefault(), L(i + 1)), "ArrowUp" !== e.key && "ArrowLeft" !== e.key || (e.preventDefault(), L(i - 1)))
+    }), t.addEventListener("pointerdown", e => {
+        "mouse" === e.pointerType && 0 === e.button && r.matches && !e.target.closest(".wheel-rail") && (d = {
+            y: e.clientY,
+            done: !1
+        }, u = !1, b())
+    }), addEventListener("pointermove", e => {
+        if (!d) return;
+        const n = e.clientY - d.y;
+        Math.abs(n) > 8 && (u = !0, t.classList.add("is-dragging")), !d.done && Math.abs(n) > 70 && (d.done = !0, L(i + (n < 0 ? 1 : -1)), d.y = e.clientY, d.done = !1)
+    });
+    const x = () => {
+        d && (d = null, t.classList.remove("is-dragging"), setTimeout(() => {
+            u = !1
+        }, 0), b())
+    };
+    addEventListener("pointerup", x), addEventListener("pointercancel", x), t.addEventListener("pointerdown", e => {
+        "mouse" === e.pointerType || e.target.closest(".wheel-rail") || (m = {
+            x: e.clientX,
+            y: e.clientY,
+            done: !1
+        }, b())
+    }), t.addEventListener("pointermove", e => {
+        if (!m || m.done) return;
+        const t = e.clientX - m.x,
+            n = e.clientY - m.y;
+        if (Math.abs(t) > 34 && Math.abs(t) > 1.2 * Math.abs(n)) {
+            m.done = !0, u = !0;
+            const e = "rtl" === document.documentElement.dir;
+            L(i + (t < 0 !== e ? 1 : -1))
+        }
+    });
+    const A = () => {
+        m && (m = null, setTimeout(() => {
+            u = !1
+        }, 0), b())
+    };
+    t.addEventListener("pointerup", A), t.addEventListener("pointercancel", A), "IntersectionObserver" in window ? new IntersectionObserver(e => {
+        l = e[0].isIntersecting, b()
+    }, {
+        threshold: .3
+    }).observe(t) : l = !0, document.addEventListener("visibilitychange", b), (r.addEventListener ? r.addEventListener.bind(r, "change") : r.addListener.bind(r))(() => {
+        w(), b()
+    }), new MutationObserver(y).observe(document.documentElement, {
+        attributes: !0,
+        attributeFilter: ["lang"]
+    }), y(), w(), E(), b()
+})(), (() => {
+    const e = [...document.querySelectorAll(".video-slider")].filter(e => e.querySelector("video"));
+    if (!e.length) return;
+    const t = document.createElement("video"),
+        n = !!t.canPlayType && ("" !== t.canPlayType('video/webm; codecs="vp9,opus"') || "" !== t.canPlayType('video/webm; codecs="vp8,vorbis"') || "" !== t.canPlayType("video/webm")),
+        o = e => {
+            if (e.dataset.armed || !e.dataset.src) return;
+            e.dataset.armed = "1";
+            const t = e.dataset.src,
+                o = t.replace(/\.webm$/i, ".mp4");
+            e.dataset.triedMp4 = n ? "" : "1", e.preload = "auto", e.muted = !0, e.playsInline = !0, e.setAttribute("playsinline", ""), e.src = n ? t : o, e.addEventListener("loadedmetadata", () => {
+                try {
+                    e.currentTime < .05 && (e.currentTime = .05)
+                } catch (e) {}
+            }, {
+                once: !0
+            }), e.addEventListener("error", () => {
+                if (!e.dataset.triedMp4 && o !== t) return e.dataset.triedMp4 = "1", e.src = o, void e.load();
+                const r = +(e.dataset.retry || 0);
+                if (r < 4) return e.dataset.retry = String(r + 1), void setTimeout(() => {
+                    const a = e.dataset.triedMp4 ? o : n ? t : o;
+                    e.src = a + (a.includes("?") ? "&" : "?") + "r=" + (r + 1), e.load()
+                }, 600 * (r + 1));
+                e.closest("figure")?.classList.add("is-broken")
+            }), e.addEventListener("loadeddata", () => {
+                try {
+                    const t = document.createElement("canvas"),
+                        n = 160 / Math.max(e.videoWidth, e.videoHeight, 1);
+                    t.width = Math.max(1, Math.round(e.videoWidth * n)), t.height = Math.max(1, Math.round(e.videoHeight * n)), t.getContext("2d").drawImage(e, 0, 0, t.width, t.height), e.dataset.frame = t.toDataURL("image/jpeg", .6)
+                } catch (e) {}
+                e.closest(".slider").dispatchEvent(new Event("tm:refresh"))
+            }, {
+                once: !0
+            })
+        };
+    e.forEach(e => {
+        const t = [...e.querySelectorAll("video")];
+        t.forEach(e => {
+            e.dataset.src && !e.poster && (e.poster = e.dataset.src.replace(/\.(webm|mp4)$/i, ".jpg"))
+        });
+        let n = !1,
+            r = !1,
+            a = !1,
+            i = null,
+            s = 0,
+            c = 0;
+        const l = e.querySelector(".next"),
+            d = () => l && l.click(),
+            u = matchMedia("(hover:hover)").matches;
+        e.addEventListener("pointerenter", e => {
+            u && "mouse" === e.pointerType && (a = !0)
+        }), e.addEventListener("pointerleave", e => {
+            "mouse" === e.pointerType && (a = !1)
+        }), t.forEach(n => {
+            n.loop = !1, n.removeAttribute("loop"), n.addEventListener("ended", () => {
+                if (n === e.querySelector("figure.is-active video")) {
+                    if (t.length < 2 || a) {
+                        n.currentTime = 0;
+                        const e = n.play();
+                        return void(e && e.catch && e.catch(() => {}))
+                    }
+                    d()
+                }
+            })
+        });
+        const m = e.querySelector(".stage-reflect");
+        let h = null;
+        m && (h = document.createElement("video"), h.muted = !0, h.loop = !0, h.playsInline = !0, h.preload = "metadata", h.setAttribute("aria-hidden", "true"), h.tabIndex = -1, h.style.cssText = "position:absolute;left:0;top:0;display:block;width:100%;height:var(--ih,100%);transform:scaleY(-1);object-fit:fill;pointer-events:none;opacity:0;transition:opacity .45s ease", h.addEventListener("playing", () => {
+            h.style.opacity = "1"
+        }), m.appendChild(h));
+        let p = !1;
+        setInterval(() => {
+            const t = e.querySelector("figure.is-active video");
+            if (h && t && !t.paused && h.readyState > 1 && Math.abs(h.currentTime - t.currentTime) > .25) try {
+                h.currentTime = t.currentTime
+            } catch (e) {}
+        }, 400);
+        const g = () => {
+            const l = e.querySelector("figure.is-active video"),
+                u = Math.max(0, t.indexOf(l)),
+                m = t.length;
+            if (l !== i && (i = l, clearTimeout(s), l)) try {
+                l.currentTime = 0
+            } catch (e) {}
+            l && l.closest("figure").classList.contains("is-broken") && t.length > 1 && (clearTimeout(s), s = setTimeout(() => {
+                e.querySelector("figure.is-active video") !== l || a || d()
+            }, 2500)), ((e, t) => {
+                if (!h) return;
+                p = t;
+                const n = e ? e.currentSrc || e.src : "";
+                if (n && h.dataset.src !== n) {
+                    h.dataset.src = n, h.style.opacity = "0", clearTimeout(c);
+                    const t = () => {
+                        if (h.dataset.src === n)
+                            if (e && (e.readyState < 3 || e.paused) && !e.closest("figure").classList.contains("is-broken")) e.addEventListener("playing", t, {
+                                once: !0
+                            });
+                            else if (h.src = n, p) {
+                            const e = h.play();
+                            e && e.catch && e.catch(() => {})
+                        }
+                    };
+                    return void(c = setTimeout(t, 180))
+                }
+                if (t && h.paused && h.src) {
+                    const e = h.play();
+                    e && e.catch && e.catch(() => {})
+                } else t || h.paused || h.pause()
+            })(l, !(!r || document.hidden || !l || !l.dataset.armed || l.closest("figure").classList.contains("is-broken"))), t.forEach((e, t) => {
+                const a = Math.abs(t - u),
+                    i = Math.min(a, m - a);
+                if (n && i <= 1 && (o(e), e !== l && t !== (u + 1) % m || "auto" === e.preload || (e.preload = "auto")), !e.closest("figure").classList.contains("is-broken"))
+                    if (r && !document.hidden && e === l && e.dataset.armed) {
+                        const t = e.play();
+                        t && t.catch && t.catch(() => {})
+                    } else e.paused || e.pause()
+            })
+        };
+        t.forEach(e => {
+            e.addEventListener("canplay", g), e.addEventListener("loadeddata", g)
+        }), new IntersectionObserver(e => {
+            n = e[0].isIntersecting, g()
+        }, {
+            rootMargin: "2200px 0px 800px 0px"
+        }).observe(e), new IntersectionObserver(e => {
+            r = e[0].isIntersecting, g()
+        }, {
+            threshold: .05,
+            rootMargin: "200px 0px"
+        }).observe(e), new MutationObserver(g).observe(e.querySelector(".slides"), {
+            attributes: !0,
+            subtree: !0,
+            attributeFilter: ["class"]
+        }), document.addEventListener("visibilitychange", g);
+        const f = () => {
+            const r = e.querySelector("figure.is-active video") || t[0];
+            r && o(r);
+            const a = Math.max(0, t.indexOf(r)),
+                i = t[(a + 1) % t.length];
+            i && i !== r && o(i), n = !0, g()
+        };
+        if (document.body.classList.contains("gate-locked")) {
+            const e = () => {
+                document.body.classList.contains("gate-locked") || (f(), document.removeEventListener("click", e, !0))
+            };
+            document.addEventListener("click", e, !0);
+            let t = 0;
+            const n = setInterval(() => {
+                t++, (!document.body.classList.contains("gate-locked") || t > 40) && (clearInterval(n), f())
+            }, 400)
+        } else setTimeout(f, 80);
+        e.addEventListener("contextmenu", e => {
+            e.target.closest("video") && e.preventDefault()
+        }), e.addEventListener("dragstart", e => {
+            e.target.closest("video") && e.preventDefault()
+        })
+    })
+})(), (() => {
+    const e = () => {
+        const e = document.createElement("script");
+        e.async = !0, e.dataset.goatcounter = "https://tiamo.goatcounter.com/count", e.src = "vendor/goatcounter-count.js", document.head.appendChild(e)
+    };
+    "complete" === document.readyState ? setTimeout(e, 2500) : addEventListener("load", () => setTimeout(e, 2500), {
+        once: !0
+    });
+    document.addEventListener("click", e => {
+        const t = e.target.closest && e.target.closest("a[href]");
+        if (!t) return;
+        const n = (o = t.href, /wa\.me|whatsapp/i.test(o) ? "whatsapp" : /facebook\.com\/groups/i.test(o) ? "photoshop-mode-group" : /facebook\.com/i.test(o) ? "facebook" : /instagram\.com/i.test(o) ? "instagram" : /tiktok\.com/i.test(o) ? "tiktok" : "");
+        var o;
+        n && window.goatcounter && window.goatcounter.count && window.goatcounter.count({
+            path: "click/" + n,
+            title: "Click: " + n,
+            event: !0
+        })
+    }, !0)
+})(), (() => {
+    const e = document.getElementById("vcNum"),
+        t = (document.querySelector(".visitor-counter .vc-label"), (e, t, n) => {
+            if (!e) return;
+            t = Math.max(0, 0 | t), n = Math.max(t, 0 | n);
+            const o = performance.now(),
+                r = a => {
+                    const i = Math.min(1, (a - o) / 1200),
+                        s = 1 - Math.pow(1 - i, 3);
+                    e.textContent = Math.round(t + (n - t) * s).toLocaleString("en-US"), i < 1 && requestAnimationFrame(r)
+                };
+            requestAnimationFrame(r)
+        }),
+        n = Date.UTC(2026, 9, 1),
+        o = () => {
+            const e = Date.now(),
+                t = Math.max(0, (e - n) / 864e5),
+                o = Math.floor(e / 36e5),
+                r = (2654435761 * o >>> 0) % 7;
+            return Math.floor(8941 + 17 * t + o % 24 * 1 * .35 + r)
+        };
+    let r = o();
+    ((num, getTarget) => {
+        const box = document.getElementById("visitorCounter");
+        if (!num || !box) {
+            num && (num.textContent = getTarget().toLocaleString("en-US"));
+            return
+        }
+        const lab = box.querySelector(".vc-label"),
+            dot = box.querySelector(".vc-icon");
+        box.style.cssText += ";position:relative;direction:ltr;gap:10px;padding:12px 22px;font-size:15px;letter-spacing:0;color:#cfc6ea;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);transition:box-shadow .5s ease,border-color .5s ease";
+        if (dot) dot.style.cssText += ";display:inline-block;font-size:0;width:7px;height:7px;border-radius:50%;background:#8b5cff;box-shadow:0 0 10px #8b5cff;opacity:1";
+        num.style.cssText += ";font-size:21px;font-weight:500;color:#fff;min-width:62px;text-align:end";
+        const glow = document.createElement("span");
+        glow.setAttribute("aria-hidden", "true");
+        glow.style.cssText = "position:absolute;left:50%;top:50%;width:260px;height:90px;margin:-45px 0 0 -130px;border-radius:50%;background:radial-gradient(closest-side,rgba(139,53,255,.45),transparent);opacity:.25;transition:opacity .5s ease;pointer-events:none;z-index:-1";
+        box.insertBefore(glow, box.firstChild);
+        const fmt = v => Math.round(v).toLocaleString("en-US"),
+            ease = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            num.textContent = fmt(getTarget());
+            return
+        }
+        num.textContent = "0";
+        let busy = false;
+        const run = () => {
+            if (busy) return;
+            busy = true;
+            const target = getTarget();
+            let t0 = null;
+            const step = ts => {
+                if (t0 === null) t0 = ts;
+                const p = Math.min(1, (ts - t0) / 1900);
+                num.textContent = fmt(target * ease(p));
+                if (p < 1) {
+                    requestAnimationFrame(step)
+                } else {
+                    num.textContent = fmt(target);
+                    box.style.boxShadow = "0 0 24px rgba(139,53,255,.5)";
+                    box.style.borderColor = "rgba(196,181,253,.5)";
+                    glow.style.opacity = ".8";
+                    setTimeout(() => {
+                        box.style.boxShadow = "none";
+                        box.style.borderColor = "rgba(255,255,255,.16)";
+                        glow.style.opacity = ".25";
+                        busy = false
+                    }, 700)
+                }
+            };
+            requestAnimationFrame(step)
+        };
+        if ("IntersectionObserver" in window) {
+            const io = new IntersectionObserver(es => {
+                if (es.some(e => e.isIntersecting)) {
+                    io.disconnect();
+                    run()
+                }
+            }, {
+                threshold: .4
+            });
+            io.observe(box)
+        } else run()
+    })(e, () => r), setInterval(() => {
+        const n = o();
+        n !== r && (t(e, r, n), r = n)
+    }, 3e5);
+    const a = window.__isArabic || (() => "ar" === document.documentElement.lang),
+        i = window.showToast || (() => {}),
+        s = document.getElementById("enterGate"),
+        c = document.getElementById("enterGateBtn");
+    let l = !1,
+        d = null;
+    try {
+        d = new Audio("audio/welcome.mp3"), d.preload = "metadata", d.playsInline = !0, d.setAttribute("playsinline", ""), d.volume = .52
+    } catch (e) {}
+    s && document.body.classList.add("gate-locked");
+    const u = document.getElementById("enterCubes");
+    let m = () => {},
+        h = null;
+    if (u && s && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const e = u.getContext("2d");
+        let t = innerWidth / 2,
+            n = innerHeight / 2,
+            o = 0,
+            r = !0,
+            a = performance.now(),
+            i = "idle",
+            c = 0,
+            l = t,
+            d = n;
+        const p = Math.min(devicePixelRatio || 1, 1.5),
+            g = () => {
+                u.width = innerWidth * p, u.height = innerHeight * p, u.style.width = innerWidth + "px", u.style.height = innerHeight + "px", e.setTransform(p, 0, 0, p, 0, 0)
+            };
+        g();
+        const f = matchMedia("(pointer: coarse)").matches || innerWidth < 700 ? Math.min(16, Math.floor(innerWidth / 40) + 8) : Math.min(32, Math.floor(innerWidth / 36) + 12),
+            v = [
+                [22, 216, 255],
+                [139, 53, 255],
+                [196, 181, 253],
+                [255, 255, 255],
+                [90, 60, 220]
+            ],
+            y = Array.from({
+                length: f
+            }, (e, t) => {
+                const n = v[Math.random() * v.length | 0];
+                return {
+                    x: Math.random() * innerWidth,
+                    y: Math.random() * innerHeight,
+                    r: 1.1 + 2.6 * Math.random(),
+                    vx: .25 * (Math.random() - .5),
+                    vy: .25 * (Math.random() - .5),
+                    phase: Math.random() * Math.PI * 2,
+                    speed: .55 + 1.5 * Math.random(),
+                    col: n,
+                    tw: .35 + .65 * Math.random(),
+                    orbit: 40 + 120 * Math.random(),
+                    spin: (Math.random() > .5 ? 1 : -1) * (.8 + 1.6 * Math.random())
+                }
+            }),
+            w = e => {
+                const o = e.touches ? e.touches[0] : e;
+                t = o.clientX, n = o.clientY, "gather" !== i && (i = "hover")
+            },
+            b = e => {
+                const o = e.touches ? e.touches[0] : e;
+                if (o) {
+                    t = o.clientX, n = o.clientY, l = t, d = n, i = "gather", c = performance.now();
+                    for (const e of y) {
+                        const t = e.x - l,
+                            n = e.y - d,
+                            o = Math.hypot(t, n) || 1,
+                            r = -n / o,
+                            a = t / o,
+                            i = 2.2 + 2.5 * Math.random();
+                        e.vx += r * i * e.spin, e.vy += a * i * e.spin, e.vx += -t / o * 1.1, e.vy += -n / o * 1.1
+                    }
+                }
+            };
+        h = (e, o) => {
+            l = e, d = o, t = e, n = o, i = "gather", c = performance.now();
+            for (const e of y) {
+                const t = e.x - l,
+                    n = e.y - d,
+                    o = Math.hypot(t, n) || 1,
+                    r = -n / o,
+                    a = t / o;
+                e.vx += r * (3 + 3 * Math.random()) * e.spin, e.vy += a * (3 + 3 * Math.random()) * e.spin, e.vx += -t / o * 2.2, e.vy += -n / o * 2.2
+            }
+        }, s.addEventListener("pointermove", w, {
+            passive: !0
+        }), s.addEventListener("touchmove", w, {
+            passive: !0
+        }), s.addEventListener("pointerdown", b, {
+            passive: !0
+        }), s.addEventListener("touchstart", b, {
+            passive: !0
+        });
+        const E = s => {
+            if (!r) return;
+            const u = (s - a) / 1e3,
+                m = "gather" === i ? (s - c) / 1e3 : 0,
+                h = "gather" === i ? Math.max(.25, 1.35 * Math.exp(.55 * -m) + .35) : 0;
+            e.clearRect(0, 0, innerWidth, innerHeight);
+            for (const o of y) {
+                const r = "gather" === i ? d : n,
+                    a = ("gather" === i ? l : t) - o.x,
+                    s = r - o.y,
+                    c = Math.hypot(a, s) || 1,
+                    m = a / c,
+                    p = s / c,
+                    g = -p,
+                    f = m;
+                if ("gather" === i) {
+                    const e = h * (.08 + Math.min(c, 400) / 900);
+                    o.vx += m * e * 14, o.vy += p * e * 14;
+                    const t = h * (.9 + .6 * Math.sin(2 * u + o.phase));
+                    o.vx += g * o.spin * t * .55, o.vy += f * o.spin * t * .55, o.vx *= .92, o.vy *= .92
+                } else if ("hover" === i) {
+                    const e = Math.max(0, 1 - c / 260);
+                    o.vx += m * e * .07, o.vy += p * e * .07, o.vx += g * e * o.spin * .12, o.vy += f * e * o.spin * .12, o.vx *= .978, o.vy *= .978
+                } else o.vx *= .99, o.vy *= .99;
+                o.x += o.vx, o.y += o.vy, o.x < -40 && (o.x = innerWidth + 40), o.x > innerWidth + 40 && (o.x = -40), o.y < -40 && (o.y = innerHeight + 40), o.y > innerHeight + 40 && (o.y = -40);
+                const v = Math.max(0, 1 - c / ("gather" === i ? 320 : 220)),
+                    y = .35 + .65 * (.5 + .5 * Math.sin(u * o.speed + o.phase)),
+                    w = "gather" === i ? .35 + .5 * h : .7 * v,
+                    b = Math.min(1, y * o.tw * (.5 + w)),
+                    E = o.r * (1 + 1.1 * v + .3 * y + ("gather" === i ? .4 * h : 0)),
+                    [L, x, A] = o.col,
+                    M = e.createRadialGradient(o.x, o.y, 0, o.x, o.y, 5.5 * E);
+                M.addColorStop(0, `rgba(${L},${x},${A},${.6*b})`), M.addColorStop(.35, `rgba(${L},${x},${A},${.2*b})`), M.addColorStop(1, `rgba(${L},${x},${A},0)`), e.beginPath(), e.fillStyle = M, e.arc(o.x, o.y, 5.5 * E, 0, 2 * Math.PI), e.fill(), e.beginPath(), e.fillStyle = `rgba(${L},${x},${A},${b})`, e.arc(o.x, o.y, E, 0, 2 * Math.PI), e.fill(), e.beginPath(), e.fillStyle = `rgba(255,255,255,${.8*b})`, e.arc(o.x, o.y, Math.max(.55, .32 * E), 0, 2 * Math.PI), e.fill()
+            }
+            o = requestAnimationFrame(E)
+        };
+        o = requestAnimationFrame(E), m = () => {
+            r = !1, cancelAnimationFrame(o), s.removeEventListener("pointermove", w), s.removeEventListener("touchmove", w), s.removeEventListener("pointerdown", b), s.removeEventListener("touchstart", b)
+        }, addEventListener("resize", g, {
+            passive: !0
+        })
+    }
+    s && s.querySelectorAll("[data-en]").forEach(e => {
+        const t = a() ? e.getAttribute("data-ar") : e.getAttribute("data-en");
+        t && (e.textContent = t)
+    });
+    const p = () => {
+        if (window.__tmDirected && !window.__tmGoing) return;
+        if (l) return;
+        l = !0;
+        const e = a(),
+            t = matchMedia("(prefers-reduced-motion: reduce)").matches,
+            n = () => {
+                if (d) try {
+                    d.currentTime = 0;
+                    const e = d.play();
+                    e && e.catch && e.catch(() => {})
+                } catch (e) {}
+            };
+        let o = !1;
+        const r = () => {
+            if (o) return;
+            o = !0;
+            let t = !1;
+            const n = () => {
+                if (!t) {
+                    t = !0;
+                    try {
+                        window.__toastAudio || (window.__toastAudio = new Audio("audio/toast.mp3"), window.__toastAudio.preload = "auto", window.__toastAudio.volume = .48);
+                        const e = window.__toastAudio;
+                        e.pause(), e.currentTime = 0;
+                        const t = e.play();
+                        t && t.catch && t.catch(() => {})
+                    } catch (e) {}
+                    i(e ? "أهلًا بك" : "Welcome", e ? "سعيدون بزيارتك" : "Glad you’re here", "welcome", 3800)
+                }
+            };
+            window.__tmDirected && window.__tmAt ? window.__tmAt("toast", n) : setTimeout(n, 950)
+        };
+        if (window.__tmDirected) {
+            n(), document.body.classList.remove("gate-locked");
+            try {
+                m()
+            } catch (e) {}
+            try {
+                window.__startMainParticles && window.__startMainParticles()
+            } catch (e) {}
+            return s && (s.classList.add("is-leaving"), setTimeout(() => s.remove(), 500)), void r()
+        }
+        if ("function" == typeof h) {
+            const e = s?.querySelector(".enter-gate-logo"),
+                t = e ? e.getBoundingClientRect() : null,
+                n = t ? t.left + t.width / 2 : innerWidth / 2,
+                o = t ? t.top + t.height / 2 : innerHeight / 2;
+            h(n, o)
+        }
+        n();
+        const c = s?.querySelector(".enter-gate-logo"),
+            u = document.querySelector(".site-header .logo-img") || document.querySelector(".logo-img"),
+            p = document.querySelector(".site-header");
+        if (!c || !u || !s || t) return void(() => {
+            try {
+                m()
+            } catch (e) {}
+            if (s) {
+                s.classList.add("is-leaving"), document.body.classList.remove("gate-locked");
+                try {
+                    window.__startMainParticles && window.__startMainParticles()
+                } catch (e) {}
+                setTimeout(() => s.remove(), 500)
+            }
+            setTimeout(() => {
+                const e = document.querySelector(".hero h1");
+                e && e.classList.remove("hero-pending"), "function" == typeof window.__restaggerHero && window.__restaggerHero()
+            }, 180), r()
+        })();
+        const g = c.getBoundingClientRect();
+        s.style.pointerEvents = "none", document.body.classList.remove("gate-locked");
+        const f = u.getBoundingClientRect(),
+            v = c.cloneNode(!0);
+        v.className = "logo-flyer", v.removeAttribute("width"), v.removeAttribute("height"), Object.assign(v.style, {
+            position: "fixed",
+            left: g.left + "px",
+            top: g.top + "px",
+            width: g.width + "px",
+            height: g.height + "px",
+            margin: "0",
+            zIndex: "10050",
+            pointerEvents: "none",
+            transformOrigin: "top left",
+            willChange: "transform, filter, opacity"
+        }), document.body.appendChild(v), c.style.opacity = "0", s.classList.add("is-morphing"), u.style.opacity = "0";
+        const y = f.left - g.left,
+            w = f.top - g.top,
+            b = f.width / Math.max(g.width, 1),
+            E = f.height / Math.max(g.height, 1);
+        requestAnimationFrame(() => {
+            v.classList.add("is-flying"), v.style.transform = `translate(${y}px, ${w}px) scale(${b}, ${E})`, v.style.filter = "drop-shadow(0 0 18px rgba(139,53,255,.75)) drop-shadow(0 0 36px rgba(22,216,255,.35))"
+        });
+        let L = !1;
+        const x = () => {
+            if (!L) {
+                L = !0, v.remove(), u.style.opacity = "", u.classList.add("logo-landed"), p && (p.classList.add("header-enter-flash"), setTimeout(() => p.classList.remove("header-enter-flash"), 700)), setTimeout(() => u.classList.remove("logo-landed"), 900);
+                try {
+                    m()
+                } catch (e) {}
+                s.classList.add("is-leaving"), setTimeout(() => s.remove(), 480), setTimeout(() => {
+                    const e = document.querySelector(".hero h1");
+                    e && e.classList.remove("hero-pending"), "function" == typeof window.__restaggerHero && window.__restaggerHero()
+                }, 200), r()
+            }
+        };
+        v.addEventListener("transitionend", x, {
+            once: !0
+        }), setTimeout(x, 780)
+    };
+    c?.addEventListener("click", p), s?.addEventListener("click", e => {
+        (e.target === s || e.target.classList.contains("enter-gate-bg")) && p()
+    }), s?.addEventListener("keydown", e => {
+        "Enter" !== e.key && " " !== e.key || (e.preventDefault(), p())
+    }), window.__langToastReady = !0
+})(), (() => {
+    "use strict";
+    const e = matchMedia("(prefers-reduced-motion: reduce)").matches,
+        t = matchMedia("(hover: hover) and (pointer: fine)").matches,
+        n = window.playUiSound || (() => {}),
+        o = () => {
+            const t = document.querySelector(".hero h1");
+            if (!t || e) return;
+            t.querySelectorAll(".word").forEach(e => {
+                const t = document.createDocumentFragment();
+                for (; e.firstChild;) t.appendChild(e.firstChild);
+                e.replaceWith(t)
+            });
+            const n = t.innerHTML,
+                o = [],
+                r = /(<em[^>]*>.*?<\/em>)|([^<\s]+)|(\s+)/gi;
+            let a;
+            for (; a = r.exec(n);) a[1] ? o.push({
+                html: a[1],
+                delay: !0
+            }) : a[3] ? o.push({
+                html: a[3],
+                delay: !1
+            }) : a[2] && o.push({
+                html: a[2],
+                delay: !0
+            });
+            let i = 0;
+            t.innerHTML = o.map(e => {
+                if (!e.delay) return e.html;
+                const t = (.08 + .09 * i).toFixed(2);
+                return i++, `<span class="word" style="animation-delay:${t}s">${e.html}</span>`
+            }).join("")
+        };
+    if (window.__restaggerHero = o, document.getElementById("enterGate")) {
+        const e = document.querySelector(".hero h1");
+        e && e.classList.add("hero-pending")
+    } else o();
+    t && !e && document.querySelectorAll(".magnetic").forEach(e => {
+        const t = e.classList.contains("float-wa") ? 18 : 14;
+        e.addEventListener("pointermove", n => {
+            const o = e.getBoundingClientRect(),
+                r = n.clientX - o.left - o.width / 2,
+                a = n.clientY - o.top - o.height / 2;
+            e.style.transform = `translate(${r/t}px, ${a/t}px)`
+        }), e.addEventListener("pointerleave", () => {
+            e.style.transform = ""
+        }), (e.classList.contains("primary") || e.classList.contains("ghost")) && e.addEventListener("pointerenter", () => n("lang"))
+    });
+    const r = document.getElementById("cursorDot"),
+        a = document.getElementById("cursorRing");
+    if (t && !e) {
+        document.body.classList.add("has-cursor");
+        const fa = document.createElement("div");
+        fa.className = "tmc-a";
+        fa.setAttribute("aria-hidden", "true");
+        fa.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 2l16 8-7 2-3 7z" fill="#8b35ff" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+        document.body.append(fa);
+        let cx = -99,
+            cy = -99,
+            seen = !1,
+            sp = 0;
+        const SEL = "a,button,[role=button],[role=checkbox],[role=radio],summary,label,.magnetic,.lang,.mini-wa,.sc-chip,.media-open,.video-frame,.service-grid article,.gallery-card",
+            FORM = "input,textarea,select,[contenteditable='true']";
+        const setT = el => {
+            const off = !!(el && el.closest(FORM));
+            document.body.classList.toggle("tmc-off", off);
+            fa.classList.toggle("tmc-hot", !off && !!el && !!el.closest(SEL))
+        };
+        addEventListener("pointermove", ev => {
+            cx = ev.clientX;
+            cy = ev.clientY;
+            fa.style.transform = "translate3d(" + (cx - 3) + "px," + (cy - 2) + "px,0)";
+            seen || (seen = !0, fa.classList.add("tmc-on"))
+        }, {
+            passive: !0
+        });
+        document.addEventListener("pointerover", ev => setT(ev.target));
+        document.addEventListener("mouseout", ev => {
+            ev.relatedTarget || (seen = !1, fa.classList.remove("tmc-on"))
+        });
+        document.addEventListener("pointerdown", () => fa.classList.add("tmc-down"), !0);
+        document.addEventListener("pointerup", () => fa.classList.remove("tmc-down"), !0);
+        addEventListener("scroll", () => {
+            sp || (sp = requestAnimationFrame(() => {
+                sp = 0;
+                seen && setT(document.elementFromPoint(cx, cy))
+            }))
+        }, {
+            passive: !0
+        })
+    }
+    const i = [...document.querySelectorAll("#nav a[href^='#']")],
+        s = i.map(e => {
+            const t = (e.getAttribute("href") || "").replace(/^#/, ""),
+                n = t ? document.getElementById(t) : null;
+            return n ? {
+                id: t,
+                el: n,
+                link: e
+            } : null
+        }).filter(Boolean);
+    let c = "";
+    const l = e => {
+            e !== c && (c = e, i.forEach(t => {
+                const n = !(!e || t.getAttribute("href") !== "#" + e);
+                t.classList.toggle("is-active", n), n ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current")
+            }))
+        },
+        d = () => {
+            if (!s.length) return;
+            const e = (document.querySelector(".site-header")?.offsetHeight || 68) + 16 + Math.min(90, .1 * innerHeight),
+                t = window.scrollY || document.documentElement.scrollTop || 0;
+            if (t < 40) return void l("home");
+            let n = "home";
+            for (let t = 0; t < s.length; t++) {
+                const o = s[t];
+                if ("home" === o.id) continue;
+                if (!(o.el.getBoundingClientRect().top <= e)) break;
+                n = o.id
+            }
+            const o = document.documentElement.scrollHeight;
+            if (t + innerHeight >= o - 64) {
+                const e = s.find(e => "contact" === e.id);
+                if (e) {
+                    e.el.getBoundingClientRect().top < .75 * innerHeight && (n = "contact")
+                }
+            }
+            l(n)
+        };
+    addEventListener("scroll", d, {
+        passive: !0
+    }), addEventListener("resize", d), addEventListener("load", () => {
+        d(), setTimeout(d, 300)
+    }), new MutationObserver(() => {
+        d(), setTimeout(d, 120), setTimeout(d, 450)
+    }).observe(document.documentElement, {
+        attributes: !0,
+        attributeFilter: ["lang", "dir"]
+    }), d(), window.__updateActiveNav = d;
+    const u = document.getElementById("beforeafter");
+    if (u) {
+        const e = () => u.classList.add("is-scrubbing"),
+            t = () => u.classList.remove("is-scrubbing");
+        u.addEventListener("pointerdown", e), addEventListener("pointerup", t), addEventListener("pointercancel", t)
+    }
+})(), (() => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let veil = null,
+        busy = false,
+        pending = null;
+    const SECT = [".hero", "#about", "#services", "#work", "#cinema", "#creation", "#beforeafter", "#process", "#findme", "#brief", "#contact"];
+    const TINT = {
+        ".hero": [
+            [139, 53, 255],
+            [22, 216, 255]
+        ],
+        "#about": [
+            [157, 102, 255],
+            [255, 255, 255]
+        ],
+        "#services": [
+            [139, 53, 255],
+            [255, 95, 162]
+        ],
+        "#work": [
+            [22, 216, 255],
+            [49, 168, 255]
+        ],
+        "#cinema": [
+            [124, 255, 91],
+            [40, 215, 125], .42
+        ],
+        "#creation": [
+            [157, 102, 255],
+            [22, 216, 255]
+        ],
+        "#beforeafter": [
+            [139, 53, 255],
+            [22, 216, 255]
+        ],
+        "#process": [
+            [22, 216, 255],
+            [139, 53, 255]
+        ],
+        "#findme": [
+            [139, 53, 255],
+            [49, 168, 255]
+        ],
+        "#brief": [
+            [139, 53, 255],
+            [22, 216, 255]
+        ],
+        "#contact": [
+            [139, 53, 255],
+            [37, 211, 102]
+        ]
+    };
+    const EASE = "cubic-bezier(.4,0,.2,1)";
+    const mkVeil = () => veil || (veil = document.createElement("div"), veil.setAttribute("aria-hidden", "true"), veil.style.cssText = "position:fixed;inset:0;z-index:9990;pointer-events:none;opacity:0;visibility:hidden;will-change:opacity;", document.body.appendChild(veil), veil);
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const targetY = (t, o) => typeof t === "number" ? t : t && t.getBoundingClientRect ? t.getBoundingClientRect().top + (window.scrollY || 0) + (o && o.offset || 0) : null;
+    const destOf = y => {
+        let id = SECT[0];
+        for (const s of SECT) {
+            const el = document.querySelector(s);
+            if (!el) continue;
+            if (el.getBoundingClientRect().top + (window.scrollY || 0) <= y + 120) id = s;
+            else break
+        }
+        return id
+    };
+    const isDown = y => y >= (window.scrollY || 0);
+    const rgb = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
+    const glow = (id, light, down) => {
+        const t = TINT[id] || TINT[".hero"],
+            a = t[2] || .55,
+            y = down ? 60 : 40;
+        if (light) return "radial-gradient(70% 70% at 50% " + y + "%," + rgb(t[0], .3) + "," + rgb(t[1], .12) + " 45%,rgba(246,242,252,.62) 80%)";
+        if (id === "#beforeafter") return "radial-gradient(55% 70% at 28% " + y + "%," + rgb(t[1], .5) + ",transparent 70%),radial-gradient(55% 70% at 72% " + y + "%," + rgb(t[0], .55) + ",transparent 70%),rgba(5,4,10,.5)";
+        return "radial-gradient(70% 70% at 50% " + y + "%," + rgb(t[0], a) + "," + rgb(t[1], .15) + " 45%,rgba(5,4,10,.5) 80%)"
+    };
+    const paint = (id, down) => {
+        const v = mkVeil();
+        v.style.transition = "none";
+        v.style.opacity = "0";
+        v.style.visibility = "visible";
+        v.style.background = glow(id, document.body.classList.contains("light"), down);
+        v.style.backdropFilter = "blur(16px) saturate(1.4)";
+        v.style.webkitBackdropFilter = "blur(16px) saturate(1.4)";
+        void v.offsetWidth
+    };
+    const fade = (to, ms) => {
+        const v = mkVeil();
+        v.style.transition = "opacity " + ms + "ms " + EASE;
+        v.style.opacity = String(to);
+        return wait(ms)
+    };
+    const run = async (jump, id, down) => {
+        busy = true;
+        try {
+            paint(id, down);
+            window.__tmJumpUntil = performance.now() + 240 + 70 + 460 + 400;
+            await fade(1, 240);
+            jump(pending);
+            await wait(70);
+            pending = null;
+            await fade(0, 460);
+        } finally {
+            const v = mkVeil();
+            v.style.transition = "none";
+            v.style.opacity = "0";
+            v.style.visibility = "hidden";
+            busy = false
+        }
+    };
+    const patchLenis = L => {
+        if (!L || L.__fadeJump || typeof L.scrollTo !== "function") return;
+        L.__fadeJump = true;
+        const orig = L.scrollTo.bind(L);
+        L.scrollTo = (t, o) => {
+            const y = targetY(t, o);
+            const far = !reduce && y != null && !(o && o.immediate) && Math.abs(y - (window.scrollY || 0)) > innerHeight * 1.25;
+            if (!far) return busy ? (pending = [t, o], void 0) : orig(t, o);
+            pending = [t, o];
+            if (busy) return;
+            run(a => orig(a[0], Object.assign({}, a[1], {
+                immediate: true,
+                force: true
+            })), destOf(y), isDown(y))
+        }
+    };
+    const nativeScrollTo = window.scrollTo.bind(window);
+    window.scrollTo = function() {
+        const a = arguments[0],
+            o = a && typeof a === "object" ? a : null;
+        if (o && o.behavior === "smooth" && !reduce && typeof o.top === "number" && Math.abs(o.top - (window.scrollY || 0)) > innerHeight * 1.25) {
+            pending = [o.top];
+            if (busy) return;
+            run(p => nativeScrollTo({
+                top: p[0],
+                behavior: "instant"
+            }), destOf(o.top), isDown(o.top));
+            return
+        }
+        return nativeScrollTo.apply(window, arguments)
+    };
+    let n = 0;
+    const poll = setInterval(() => {
+        patchLenis(window.__lenis);
+        if (window.__lenis && window.__lenis.__fadeJump || ++n > 100) clearInterval(poll)
+    }, 150);
+    document.addEventListener("click", () => patchLenis(window.__lenis), true);
 })();
