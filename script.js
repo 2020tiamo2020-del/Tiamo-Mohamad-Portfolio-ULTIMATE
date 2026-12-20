@@ -679,24 +679,25 @@
                     if (!e.length) break;
                     e.forEach(e => c.add(e));
                     const t = (await Promise.all(e.map(async e => {
-                        /* GROUP 3 (2026-12-20): probe extensions SEQUENTIALLY, webp first.
-                           Before, all 3 extensions were probed in parallel for every number,
-                           so every existing image still cost 2 failed (jpg/png) requests.
-                           Now we stop at the first hit: an existing webp costs 1 request,
-                           a missing number still costs 3 (it must be ruled out in all 3).
-                           Auto-add is unchanged: pmN / projectN still appear by themselves,
-                           GAP=4 look-ahead and MAX 30 stay exactly as before. */
-                        const probeOne = t => new Promise(e => {
-                            const n = new Image;
-                            n.onload = () => e(n.naturalWidth > 0), n.onerror = () => e(!1), n.src = t
-                        });
-                        for (const t of o.exts) {
-                            if (await probeOne(o.prefix + e + "." + t)) return {
-                                n: e,
-                                url: o.prefix + e + "." + t
-                            }
+                        /* FIX (2026-12-20): probe extensions in PARALLEL again, as before Group 3.
+                           Group 3 made it sequential (webp, await, jpg, await, png): a missing
+                           number cost 3 sequential round-trips, and from Egypt to GitHub Pages
+                           the probes piled up, the tab kept spinning and gallery images opened
+                           late. Parallel costs one round-trip per missing number — this is the
+                           original behaviour. Auto-add is unchanged: pmN / projectN still appear
+                           by themselves, GAP=4 look-ahead and MAX 30 stay exactly as before. */
+                        const ok = await Promise.all(o.exts.map(ext => {
+                            const url = o.prefix + e + "." + ext;
+                            return new Promise(res => {
+                                const img = new Image;
+                                img.onload = () => res(img.naturalWidth > 0), img.onerror = () => res(!1), img.src = url
+                            })
+                        })),
+                            k = ok.indexOf(!0);
+                        return k < 0 ? null : {
+                            n: e,
+                            url: o.prefix + e + "." + o.exts[k]
                         }
-                        return null
                     }))).filter(Boolean);
                     if (!t.length) break;
                     t.forEach(e => {
