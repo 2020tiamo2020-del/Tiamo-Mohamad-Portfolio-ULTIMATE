@@ -53,7 +53,10 @@ fail=0
 # Pairs whose source and .min were synced and AST-verified on 2026-12-20.
 # Do NOT add a pair here until its source has been synced from its .min
 # (or vice versa) and an AST literal/property check shows 0 losses.
-VERIFIED_PAIRS="motion nav-dock journey script"
+# story was verified 2026-12-20: fresh `terser -m` shows 0 string losses
+# vs story.js; the live .min differs only because an older minifier had
+# joined the SVG string concatenations (same content, one string).
+VERIFIED_PAIRS="motion nav-dock journey script story"
 printf '%-28s %10s %10s %10s\n' "file" "source" "old .min" "new .min"
 printf '%-28s %10s %10s %10s\n' "----" "------" "--------" "--------"
 

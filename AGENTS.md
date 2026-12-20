@@ -26,6 +26,13 @@
 7. Arabic copy: simple, clear, natural. Keep brand names and tool names (Photoshop, VFX, WhatsApp) in Latin letters.
 8. In your final answer, tell the owner which elements you changed in both languages.
 
+## Language behaviour (2026-12-20)
+
+- The stored preference (`localStorage["tiamo-lang"]`) is respected: opening either page with a stored preference — or an Arabic browser on first visit — shows that language in place (script.js swaps the texts). Nothing in `<head>` overwrites the stored value anymore.
+- `?lang=ar` / `?lang=en` links work: the choice is stored and the matching page (ar.html / index.html) opens.
+- `python build_ar.py` prints an Arabic fallback report after every build: every visible element without `data-ar` (warning) and the intentional Latin exceptions (brand names, handles, phone numbers, the intro gate's loading messages).
+- Numerals rule: Western digits (0–9) everywhere, in both languages. No Arabic-Indic digits (٠–٩) anywhere.
+
 ## Do not
 
 - Do not add a second copy of the page by hand.

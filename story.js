@@ -100,6 +100,7 @@
   run("roles", () => {
     const role = $(".hero .role");
     if (!role) return;
+    if (isAr()) return;   /* Arabic role line: the scramble below dissolves words into Latin glyphs — fine for English, wrong for Arabic (the kickers module already skips Arabic the same way). */
     const words = [];
     Array.from(role.childNodes).forEach(n => {
       if (n.nodeType !== 3 || !n.textContent.trim()) return;
