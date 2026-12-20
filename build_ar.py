@@ -91,23 +91,15 @@ def head_block(lang):
 
 
 def tail_block(target):
-    # The language button navigates between the two pages (two separate
-    # pages by design: Google indexes index.html and ar.html separately,
-    # each in its own language). It must store the TARGET language first:
-    # the head script no longer overwrites the stored preference, so
-    # without this the new page would read the old stored value and swap
-    # itself back (the button would look broken).
-    # It also stores a one-shot "tm-skip-gate" flag in sessionStorage:
-    # tm-intro.js reads it when the gate is ready and enters
-    # automatically, so a visitor who just switched language lands INSIDE
-    # the new page instead of facing the gate again (2026-12-20: an
-    # earlier version removed the navigation and switched in place —
-    # wrong, it collapsed the two pages into one).
+    # The language button navigates between the two pages. It must store
+    # the TARGET language first: the head script no longer overwrites the
+    # stored preference, so without this the new page would read the old
+    # stored value and swap itself back (the button would look broken).
     lang = "ar" if target == "ar.html" else "en"
     script = (
         '<script>(function(){var b=document.getElementById("langBtn");if(!b)return;'
         'b.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();'
-        'try{localStorage.setItem("tiamo-lang","__LANG__");sessionStorage.setItem("tm-skip-gate","1")}catch(err){}'
+        'try{localStorage.setItem("tiamo-lang","__LANG__")}catch(err){}'
         'location.href="__TARGET__"},true)})()</script>\n'
     ).replace("__LANG__", lang).replace("__TARGET__", target)
     return (
