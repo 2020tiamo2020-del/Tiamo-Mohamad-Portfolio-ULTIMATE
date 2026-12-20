@@ -1,0 +1,18 @@
+Group 2 cleanup patch — 2026-12-20
+====================================
+DELETE these files from the live site (they are already removed in this patch's working copy):
+
+1. styles.css  (11,707 bytes)
+   Orphan stylesheet from another design (has #universe / world-canvas /
+   dimension-nav — not this site). Zero references anywhere in the repo
+   (grep over *.html / *.js / *.css found nothing). Nothing loads it.
+
+2. images/tiamo-about.png  (1,020,440 bytes)
+   Unreferenced. The About photo <picture> (index.html:604) uses only
+   images/tiamo-about.webp as <source> and images/tiamo.jpg as the <img>
+   fallback — both KEPT. There is no images/tiamo-about.jpg; the .jpg
+   fallback is images/tiamo.jpg (322,651 bytes, exists, kept).
+
+How to apply: upload the files in this zip over the live site, then
+delete the two files above. Do NOT delete anything else from this list.
+Full details: GROUP2_REPORT.md in tiamo-portfolio-audit/.

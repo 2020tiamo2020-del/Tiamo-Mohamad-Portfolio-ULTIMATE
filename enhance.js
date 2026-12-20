@@ -1,3 +1,6 @@
+/* Group 2 cleanup 2026-12-20: initWords() and initAboutGlass() removed — both were dead:
+   initWords had an empty selector list (work moved to about-fx.js / creation-fx.js);
+   initAboutGlass returned immediately (replaced by about-fx.js). enhance.min.js regenerated with terser -m. */
 /* TIAMO — Enhance: Lenis smooth scroll + Hero Three.js + gallery tilt + creation field
    Independent of script.js / motion.js. Safe to remove if needed. */
 (() => {
@@ -690,80 +693,6 @@
     onScroll();
   }
 
-  /* =========================================================
-     8 · WORDS — scroll-linked word lighting (Lando-style)
-        About paragraph + AI Creation paragraph. Safe with the AR/EN
-        switch (script.js rewrites innerHTML → we re-split).
-     ========================================================= */
-  function initWords() {
-    if (reduced()) return;
-    const sels = [];   /* About paragraph: about-fx.js · AI Creation paragraph: creation-fx.js */
-    const items = [];
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-    const split = (it) => {
-      const el = it.el;
-      it.busy = true;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      const nodes = [];
-      while (walker.nextNode()) nodes.push(walker.currentNode);
-      nodes.forEach((n) => {
-        if (!n.nodeValue.trim()) return;
-        const frag = document.createDocumentFragment();
-        n.nodeValue.split(/(\s+)/).forEach((tok) => {
-          if (!tok) return;
-          if (/^\s+$/.test(tok)) { frag.appendChild(document.createTextNode(tok)); return; }
-          const sp = document.createElement("span");
-          sp.className = "tm-lw";
-          sp.textContent = tok;
-          frag.appendChild(sp);
-        });
-        n.parentNode.replaceChild(frag, n);
-      });
-      it.words = [...el.querySelectorAll(".tm-lw")];
-      it.lit = 0;
-      el.classList.add("tm-words");
-      it.busy = false;
-    };
-
-    const paint = (it) => {
-      const vh = innerHeight || 1;
-      const r = it.el.getBoundingClientRect();
-      let p;
-      if (r.bottom < 0) p = 1;
-      else if (r.top > vh) p = 0;
-      else p = clamp((vh * 0.97 - r.top) / (vh * 0.04 + r.height), 0, 1); /* fully lit as soon as the whole paragraph is on screen (no extra scrolling needed) */
-      const n = it.words.length;
-      const lit = Math.round(p * n);
-      if (lit === it.lit) return;
-      for (let i = Math.min(lit, it.lit); i < Math.max(lit, it.lit); i++) {
-        it.words[i] && it.words[i].classList.toggle("on", i < lit);
-      }
-      it.lit = lit;
-    };
-
-    sels.forEach((sel) => {
-      document.querySelectorAll(sel).forEach((el) => {
-        const it = { el, words: [], lit: 0, busy: false };
-        items.push(it);
-        split(it);
-        /* language switch replaces innerHTML → split again */
-        new MutationObserver(() => {
-          if (it.busy || el.querySelector(".tm-lw")) return;
-          split(it);
-          paint(it);
-        }).observe(el, { childList: true });
-      });
-    });
-    if (!items.length) return;
-
-    let raf = 0;
-    const run = () => { raf = 0; items.forEach(paint); };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(run); };
-    addEventListener("scroll", kick, { passive: true });
-    addEventListener("resize", kick, { passive: true });
-    kick();
-  }
 
   /* =========================================================
      9 · AI CREATION — the glass frame "opens" as you arrive
@@ -1018,7 +947,6 @@
     initCreationField();
     initAboutParallax();
     initAiPortal();
-    initWords();
     initAiOpen();
     initAiFlight();
   };
@@ -1031,12 +959,10 @@
 
 
 /* =====================================================================
-   HOME ENTRANCE + ABOUT GLASS TITLE  (v6)
+   HOME ENTRANCE  (v6)
    - Home: music orb glides in from the right, the big title drops from under
      the top bar word by word, the copy + both buttons arrive from the left in
      sequence and meet in their natural place. Replays on scroll / nav return.
-   - About: the headline is veiled by crystal-glass blocks (white / purple, each
-     tinted like the text beneath) that retract line by line.
    Everything is transform/opacity only (no layout change). If this block ever
    fails, the original behaviour is untouched (CSS is gated by html.tm-hero-armed).
    ===================================================================== */
@@ -1164,154 +1090,9 @@
     }, { threshold: [0, 0.05, 0.25] }).observe(hero);
   }
 
-  /* ---------------------------- ABOUT ---------------------------- */
-  function initAboutGlass() {
-    return;   /* replaced by about-fx.js (one line-sweep system for the whole About block) */
-    const host = document.querySelector("#about .section-title");
-    const h2 = host && host.querySelector("h2");
-    if (!h2) return;
-    let wrap = null, lines = [], anims = [], played = false, timer = 0, rebuildT = 0;
-
-    const cancel = () => { anims.forEach((a) => { try { a.cancel(); } catch (_) {} }); anims = []; clearTimeout(timer); };
-
-    let build = () => {
-      cancel();
-      if (wrap) wrap.remove();
-      wrap = document.createElement("span");
-      wrap.className = "tm-gl-wrap";
-      wrap.setAttribute("aria-hidden", "true");
-      host.appendChild(wrap);
-      lines = [];
-      const hr = host.getBoundingClientRect();
-      const rtl = getComputedStyle(h2).direction === "rtl";
-      const words = [];
-      const walker = document.createTreeWalker(h2, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const n = walker.currentNode;
-        if (!n.nodeValue.trim()) continue;
-        const pu = !!(n.parentElement && n.parentElement.closest("em"));
-        const re = /\S+/g; let m;
-        while ((m = re.exec(n.nodeValue))) {
-          const rg = document.createRange();
-          rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
-          for (const r of rg.getClientRects()) {
-            if (r.width > 0.5 && r.height > 0.5) words.push({ l: r.left - hr.left, r: r.right - hr.left, t: r.top - hr.top, b: r.bottom - hr.top, pu });
-          }
-        }
-      }
-      if (!words.length) return;
-      words.sort((a, b) => a.t - b.t);
-      const rows = [];
-      words.forEach((w) => {
-        const row = rows[rows.length - 1];
-        if (row && Math.abs(w.t - row.t) < (w.b - w.t) * 0.5) { row.w.push(w); row.b = Math.max(row.b, w.b); row.t = Math.min(row.t, w.t); }
-        else rows.push({ t: w.t, b: w.b, w: [w] });
-      });
-      /* stacked, touching rows (no overlap) */
-      for (let i = 0; i < rows.length - 1; i++) {
-        if (rows[i].b > rows[i + 1].t) { const mid = (rows[i].b + rows[i + 1].t) / 2; rows[i].b = mid; rows[i + 1].t = mid; }
-      }
-      const PAD = 7;
-      rows.forEach((row) => {
-        row.w.sort((a, b) => a.l - b.l);
-        const segs = [];
-        row.w.forEach((w) => {
-          const s = segs[segs.length - 1];
-          if (s && s.pu === w.pu) s.r = w.r; else segs.push({ l: w.l, r: w.r, pu: w.pu });
-        });
-        segs[0].l -= PAD; segs[segs.length - 1].r += PAD;
-        for (let i = 0; i < segs.length - 1; i++) { const mid = (segs[i].r + segs[i + 1].l) / 2; segs[i].r = mid; segs[i + 1].l = mid; }
-        const els = segs.map((s) => {
-          const seg = document.createElement("span");
-          seg.className = "tm-gl-seg";
-          seg.style.cssText = "left:" + s.l.toFixed(1) + "px;top:" + (row.t - 2).toFixed(1) + "px;width:" + (s.r - s.l).toFixed(1) + "px;height:" + (row.b - row.t + 4).toFixed(1) + "px";
-          const gl = document.createElement("i");
-          gl.className = "tm-gl " + (s.pu ? "pu" : "wh");
-          seg.appendChild(gl); wrap.appendChild(seg);
-          return gl;
-        });
-        lines.push({ els: rtl ? els.reverse() : els, rtl });
-      });
-      if (played) wrap.classList.add("done");
-    };
-
-    const play = () => {
-      played = true;
-      cancel();
-      if (!wrap) build();
-      wrap.classList.remove("done");
-      let end = 0;
-      lines.forEach((ln, li) => {
-        ln.els.forEach((gl, si) => {
-          const d = 160 + li * 230 + si * 120, dur = 1000;
-          end = Math.max(end, d + dur);
-          try {
-            anims.push(gl.animate(
-              [{ transform: "translateX(0)" }, { transform: "translateX(" + (ln.rtl ? "-" : "") + "104%)" }],
-              { duration: dur, delay: d, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" }
-            ));
-          } catch (_) { gl.style.visibility = "hidden"; }
-        });
-      });
-      timer = setTimeout(() => { if (wrap) wrap.classList.add("done"); }, end + 80);
-    };
-
-    const reset = () => {
-      played = false;
-      cancel();
-      if (wrap) wrap.classList.remove("done");
-    };
-
-    build();
-    /* the glass must be SEEN: while the headline is still entering from the bottom it stays veiled and
-       the reveal starts once it is in the upper part of the screen (or when the reader stops scrolling) */
-    let seenT = 0, ratio = 0, rafC = 0;
-    const check = () => {
-      rafC = 0;
-      if (played || ratio === 0) return;
-      const r = h2.getBoundingClientRect();
-      if (r.top <= innerHeight * 0.62 && r.bottom > 0) { clearTimeout(seenT); play(); }
-    };
-    const kick = () => {
-      if (played) return;
-      if (!rafC) rafC = requestAnimationFrame(check);
-      clearTimeout(seenT);
-      seenT = setTimeout(() => { if (ratio > 0 && !played) play(); }, 600);
-    };
-    addEventListener("scroll", kick, { passive: true });
-    new IntersectionObserver((es) => {
-      es.forEach((e) => {
-        ratio = e.intersectionRatio;
-        if (ratio === 0) { clearTimeout(seenT); if (played) reset(); }
-        else kick();
-      });
-    }, { threshold: [0, 0.05, 0.3, 0.6, 1] }).observe(h2);
-
-    /* rebuild only when the headline's geometry really changed (a stray resize event must never cut the animation) */
-    const signature = () => {
-      const cs = getComputedStyle(h2);
-      return [h2.offsetWidth, h2.offsetHeight, cs.fontSize, cs.direction, h2.textContent].join("|");
-    };
-    let sig = signature();
-    const baseBuild = build;
-    build = function () { sig = signature(); baseBuild(); };
-    const rebuild = () => {
-      clearTimeout(rebuildT);
-      rebuildT = setTimeout(function again() {
-        if (signature() === sig) return;
-        if (anims.some((a) => a.playState === "running")) { rebuildT = setTimeout(again, 300); return; } /* never cut a running reveal */
-        build();
-      }, 140);
-    };
-    if (window.ResizeObserver) new ResizeObserver(rebuild).observe(h2);
-    new MutationObserver(rebuild).observe(h2, { childList: true, characterData: true, subtree: true });
-    addEventListener("resize", rebuild, { passive: true });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(rebuild);
-  }
 
   const boot2 = () => {
     try { initHomeEntrance(); } catch (e) { document.documentElement.classList.remove("tm-hero-armed"); }
-    try { initAboutGlass(); } catch (e) {}
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot2, { once: true });
   else boot2();
