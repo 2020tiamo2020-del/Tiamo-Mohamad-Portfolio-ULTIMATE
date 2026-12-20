@@ -228,7 +228,7 @@ INTENTIONAL_LATIN = {
     "Google Reviews", "Facebook Group", "Ps", "CV", "PDF",
     "Facebook ↗", "Instagram ↗", "TikTok ↗", "Photoshop Mode ↗",
     "@120tiamo120", "@tiamo.mohamad", "@tiamostudio",
-    "+20 12 7853 6645",
+    "+20 12 7853 6645", "2020tiamo2020@gmail.com",  # contact identifiers — stay Latin (Group 4, 2026-12-20)
     # Loading messages: tm-intro.js deliberately forces the intro gate to
     # English ("the gate is always the English design, also for Arabic
     # visitors") and overwrites this label at runtime, so data-ar here

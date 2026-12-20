@@ -11,3 +11,4 @@ body.gate-locked .tmc-a{opacity:0!important;visibility:hidden}
 body.tmc-off,body.tmc-off *{cursor:auto!important}
 @media(hover:none),(max-width:900px){.tmc-a{display:none!important}}
 @media(prefers-reduced-motion:reduce){.tmc-a svg{transition:none!important}}
+/* GROUP 4 (2026-12-20): footer nav + smaller mail-button address — mirrors style.css */footer{flex-wrap:wrap}.footer-nav{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:14px}.footer-nav a{color:#8d879a;text-decoration:none}.footer-nav a:hover{color:#fff}#contact .contact-btn--mail b{font-size:clamp(18px,2.6vw,30px);word-break:break-all}

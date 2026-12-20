@@ -1005,6 +1005,13 @@
   };
   ["alb", "nor", "hei", "cls", "lz"].forEach((k) => grab(k, 0));
 
+  /* GROUP 3 (2026-12-20): home-bg used to be a <link rel="preload"> in <head>.
+     It now starts loading HERE, in the background while the gate is showing,
+     so it is cached and ready by "Enter" and never visibly assembles.
+     doHandoff() below reuses this same image element. */
+  let homeBgPre = null;
+  try { homeBgPre = new Image(); homeBgPre.decoding = "async"; homeBgPre.src = "images/home-bg.webp?v=2"; } catch (_) { homeBgPre = null; }
+
   /* stand-in for the hollow-size map: every hollow behaves as a mid-size one */
   const flatCls = () => { const c = document.createElement("canvas"); c.width = c.height = 2; const x = c.getContext("2d"); x.fillStyle = "rgb(120,128,0)"; x.fillRect(0, 0, 2, 2); return c; };
   const flatLz = () => { const c = document.createElement("canvas"); c.width = c.height = 2; return c; };      /* black = no laser */
@@ -1100,7 +1107,10 @@
       if (heroEl) {
         host = heroEl; mode = "home";
         homeImg = document.createElement("div"); homeImg.className = "tm-home";
-        const bgImg = document.createElement("img"); bgImg.className = "tm-home-bg"; bgImg.alt = ""; bgImg.decoding = "async";
+        /* GROUP 3 (2026-12-20): reuse the background image preloaded while the
+           gate was showing; fall back to a fresh <img> if it never arrived. */
+        const bgImg = (homeBgPre && homeBgPre.complete && homeBgPre.naturalWidth) ? homeBgPre : document.createElement("img");
+        bgImg.className = "tm-home-bg"; bgImg.alt = ""; bgImg.decoding = "async";
         bgImg.setAttribute("aria-hidden", "true"); bgImg.draggable = false; bgImg.src = "images/home-bg.webp?v=2"; homeImg.appendChild(bgImg);
         buildPlayer();
         heroEl.insertBefore(homeImg, heroEl.firstChild); buildDust();

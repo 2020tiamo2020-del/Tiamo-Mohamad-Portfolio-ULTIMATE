@@ -609,6 +609,42 @@
     }, {
         passive: !0
     });
+    /* GROUP 4 (2026-12-20): real alt texts, written from the actual images.
+       {en, ar} per picture; the page language picks one (t() = isArabic).
+       Unknown numbers fall back to the old generic "Photo manipulation N". */
+    const ALT_PM = {
+        1: { en: "Man in a pinstripe suit holding a laughing toddler in a pink dress, three-panel photo collage", ar: "رجل ببدلة مخططة يحمل طفلة تضحك بفستان وردي، كولاج من ثلاث صور" },
+        2: { en: "Older man in a red sweater and a young woman in a black hijab at a cafe, three-panel photo collage", ar: "رجل كبير بكنزة حمراء وشابة بحجاب أسود في مقهى، كولاج من ثلاث صور" },
+        3: { en: "Elderly woman with white curly hair in a pink floral top, polished portrait beside the original photo", ar: "سيدة مسنة بشعر أبيض مجعد وبلوزة وردية، صورة محسّنة بجانب الأصلية" },
+        4: { en: "Moustached man in a grey three-piece suit beside a black-and-gold trophy, Safety Eng Bassem Wageh", ar: "رجل بشارب ببدلة رمادية بجانب كأس ذهبي وأسود، Safety Eng Bassem Wageh" },
+        5: { en: "Mirror selfie of a young man with glasses, muscled physique beside his natural build", ar: "سيلفي مرآة لشاب بنظارة، جسم عضلي بجانب جسمه الطبيعي" },
+        6: { en: "Man in a black suit hugging a woman with long dark-red hair, with a Facebook request message", ar: "رجل ببدلة سوداء يحتضن امرأة بشعر أحمر داكن طويل، مع رسالة طلب من فيسبوك" },
+        7: { en: "Three boys standing on grass, sharp colour restoration beside the faded scratched original", ar: "ثلاثة أولاد واقفين على العشب، ترميم حاد ملون بجانب الأصلية الباهتة المخدوشة" },
+        8: { en: "Young girl in a pink-and-blue dress in a sunny park, beside the original photo of her in a wheelchair indoors", ar: "فتاة صغيرة بفستان وردي وأزرق في حديقة مشمسة، بجانب صورتها الأصلية على كرسي متحرك داخل البيت" }
+    };
+    const ALT_PROJECT = {
+        1: { en: "Three men in black suits on a red carpet holding framed Photoshop Mode posters", ar: "ثلاثة رجال ببدل سوداء على سجادة حمراء يحملون ملصقات Photoshop Mode" },
+        2: { en: "Silvara skincare brand identity: logo, colour palette, cleansing balm and spray bottle", ar: "هوية علامة العناية بالبشرة Silvara: الشعار ولوحة الألوان وبلسم وسبري" },
+        3: { en: "Victoria's Secret Candy Baby fragrance mist and lotion with pink candy clouds and crystals", ar: "عطر ولوشن Candy Baby من Victoria's Secret مع غيوم حلوى وردية وبلورات" },
+        4: { en: "QoyodPay Saudi National Day ad: phone payment of 3,900 SAR and Visa cards, green-lit heritage architecture", ar: "إعلان QoyodPay لليوم الوطني السعودي: دفع 3900 ريال بالهاتف وبطاقات فيزا وعمارة تراثية خضراء" },
+        5: { en: "QoyodPay Visa cards ad: green and black Visa cards in front of heritage mud-brick architecture at night", ar: "إعلان بطاقات QoyodPay فيزا: بطاقات خضراء وسوداء أمام عمارة تراثية ليلاً" },
+        6: { en: "Photoshop Mode Holographic Creative Hub neon poster listing image editing and video services", ar: "ملصق نيون Photoshop Mode Holographic Creative Hub يعرض خدمات التعديل والفيديو" },
+        7: { en: "Futuristic smartphone floating over a glowing blue hexagonal grid", ar: "هاتف ذكي مستقبلي يطفو فوق شبكة سداسية زرقاء متوهجة" },
+        8: { en: "Power in Your Hands Redmi Turbo 5 max phone ad with specifications in English and Arabic", ar: "إعلان هاتف Redmi Turbo 5 max: القوة بين يديك، مع المواصفات" },
+        9: { en: "Moustached man in a red shirt holding a laptop, surrounded by floating e-commerce and dollar icons", ar: "رجل بشارب بقميص أحمر يحمل لابتوب وحوله أيقونات تجارة إلكترونية ودولار" },
+        10: { en: "Photoshop Mode Tiamo Mohamad neon graffiti logo on a dark wall", ar: "شعار Photoshop Mode Tiamo Mohamad بنيون جرافيتي على حائط داكن" },
+        11: { en: "Black panther in a white Saudi thobe and red-check shemagh, luxury is a lifestyle", ar: "نمر أسود بثوب سعودي أبيض وشماغ أحمر، الفخامة أسلوب حياة" },
+        12: { en: "Velmora luxury green perfume bottle with black roses, Arabic advertisement", ar: "زجاجة عطر Velmora خضراء فاخرة مع ورود سوداء، إعلان عربي" },
+        13: { en: "Mercedes-Benz S 500 ad: black sedan in a neon-blue futuristic city at night", ar: "إعلان Mercedes-Benz S 500: سيارة سوداء في مدينة مستقبلية زرقاء ليلاً" },
+        14: { en: "Second Beyond Every Step black luxury sneaker on marble, city skyline at dusk", ar: "حذاء Second أسود فاخر على رخام، أفق مدينة عند الغروب" },
+        15: { en: "Shadow Vision sunglasses ad: white cat in green sunglasses and a hoodie, green neon light", ar: "إعلان نظارات Shadow Vision: قط أبيض بنظارة خضراء وهودي، إضاءة خضراء" }
+    };
+    const altFor = (cfg, n) => {
+        const tbl = cfg.prefix.indexOf("/pm") >= 0 ? ALT_PM : ALT_PROJECT;
+        const d = tbl[n];
+        if (!d) return cfg.alt + " " + n;
+        return t() ? d.ar : d.en;
+    };
     const F = [{
             card: 0,
             prefix: "images/pm",
@@ -643,18 +679,24 @@
                     if (!e.length) break;
                     e.forEach(e => c.add(e));
                     const t = (await Promise.all(e.map(async e => {
-                        const t = await Promise.all(o.exts.map(t => {
-                                return n = o.prefix + e + "." + t, new Promise(e => {
-                                    const t = new Image;
-                                    t.onload = () => e(t.naturalWidth > 0), t.onerror = () => e(!1), t.src = n
-                                });
-                                var n
-                            })),
-                            n = t.indexOf(!0);
-                        return n < 0 ? null : {
-                            n: e,
-                            url: o.prefix + e + "." + o.exts[n]
+                        /* GROUP 3 (2026-12-20): probe extensions SEQUENTIALLY, webp first.
+                           Before, all 3 extensions were probed in parallel for every number,
+                           so every existing image still cost 2 failed (jpg/png) requests.
+                           Now we stop at the first hit: an existing webp costs 1 request,
+                           a missing number still costs 3 (it must be ruled out in all 3).
+                           Auto-add is unchanged: pmN / projectN still appear by themselves,
+                           GAP=4 look-ahead and MAX 30 stay exactly as before. */
+                        const probeOne = t => new Promise(e => {
+                            const n = new Image;
+                            n.onload = () => e(n.naturalWidth > 0), n.onerror = () => e(!1), n.src = t
+                        });
+                        for (const t of o.exts) {
+                            if (await probeOne(o.prefix + e + "." + t)) return {
+                                n: e,
+                                url: o.prefix + e + "." + t
+                            }
                         }
+                        return null
                     }))).filter(Boolean);
                     if (!t.length) break;
                     t.forEach(e => {
@@ -665,7 +707,7 @@
                     const r = ((e, n) => {
                             const o = document.createElement("figure"),
                                 r = document.createElement("img");
-                            if (r.src = n.url, r.alt = e.alt + " " + n.n, r.decoding = "async", e.reel) {
+                            if (r.src = n.url, r.alt = altFor(e, n.n), r.decoding = "async", e.reel) {
                                 const a = H[e.prefix.split("/").pop() + n.n] || "https://www.facebook.com/tiamo.mohamad/";
                                 o.className = "video-frame";
                                 const i = document.createElement("a");
@@ -1085,8 +1127,29 @@
         S = c ? Array.from(c.querySelectorAll(".ba-thumb")) : [];
     let q = null,
         T = !1;
+    /* GROUP 4 (2026-12-20): real alt texts for the Before/After pairs, written
+       from the actual photos. H() = isArabic, defined below; k() only runs
+       after the whole block has initialised, so calling it here is safe. */
+    const BA_ALT = {
+        1: { en: "woman in a black niqab with gold coins at night", ar: "امرأة بنقاب أسود بعملات ذهبية ليلاً" },
+        2: { en: "man in a black suit and woman in a grey gown at a night party", ar: "رجل ببدلة سوداء وامرأة بفستان رمادي في حفلة ليلية" },
+        3: { en: "old faded portrait of a young man", ar: "بورتريه قديم باهت لشاب" },
+        4: { en: "old faded portrait of an older woman in a white hijab", ar: "بورتريه قديم باهت لسيدة كبيرة بحجاب أبيض" },
+        5: { en: "old faded photo of a woman with two girls outside a house", ar: "صورة قديمة باهتة لامرأة مع بنتين أمام بيت" },
+        6: { en: "torn, cracked old photo of a young woman", ar: "صورة قديمة ممزقة ومشققة لشابة" },
+        7: { en: "torn faded old family photo, woman with a baby and a man", ar: "صورة عائلية قديمة ممزقة، امرأة مع طفل ورجل" },
+        8: { en: "torn yellowed old photo of an older man in a cap", ar: "صورة قديمة ممزقة مصفرّة لرجل كبير بقبعة" },
+        9: { en: "cracked torn old black-and-white photo of a young woman", ar: "صورة قديمة مشققة بالأبيض والأسود لشابة" }
+    };
+    const baAlt = (n, after) => {
+        const d = BA_ALT[n];
+        const subj = d ? (H() ? d.ar : d.en) : "Before and after " + n;
+        return H() ? (after ? "بعد — " + subj + " (بعد التعديل)" : "قبل — " + subj + " (الصورة الأصلية)") : (after ? "After — " + subj + " (retouched photo)" : "Before — " + subj + " (original photo)");
+    };
+    const baLabel = n => "Before and after " + n + ": " + (BA_ALT[n] ? BA_ALT[n].en : "");
     const k = e => {
-            i.src = e.before, s.src = e.after, t.classList.add("has-img"), S.forEach(t => t.classList.toggle("is-active", t === e.el)), q = e, "function" == typeof Y && Y(), "function" == typeof j && j(!!c && c.classList.contains("is-settled"))
+            const n = +(/ba(\d+)-before/.exec(e.before || "") || [])[1] || 0;
+            i.src = e.before, s.src = e.after, i.alt = baAlt(n, !1), s.alt = baAlt(n, !0), t.classList.add("has-img"), S.forEach(t => t.classList.toggle("is-active", t === e.el)), q = e, "function" == typeof Y && Y(), "function" == typeof j && j(!!c && c.classList.contains("is-settled"))
         },
         I = e => {
             T || e === q || (T = !0, t.classList.add("is-switching"), t.classList.remove("has-img"), setTimeout(() => {
@@ -1257,7 +1320,7 @@
             o.forEach(e => {
                 if (P.length >= 30) return;
                 const t = document.createElement("button");
-                t.className = "ba-thumb", t.type = "button", t.dataset.before = e.before, t.dataset.after = e.after, t.setAttribute("aria-label", "Before and after " + e.n);
+                t.className = "ba-thumb", t.type = "button", t.dataset.before = e.before, t.dataset.after = e.after, t.setAttribute("aria-label", baLabel(e.n));
                 const n = [...c.querySelectorAll(".ba-thumb")].find(t => C(t) > e.n);
                 n ? c.insertBefore(t, n) : c.appendChild(t), S.push(t);
                 const o = {

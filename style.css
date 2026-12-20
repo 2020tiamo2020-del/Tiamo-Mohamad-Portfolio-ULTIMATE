@@ -1694,6 +1694,14 @@ footer::before{
   to{opacity:1;filter:blur(.3px)}
 }
 
+/* GROUP 4 (2026-12-20): footer nav (own row) + smaller mail-button address.
+   Same rule is mirrored in style.min.css — keep both in sync by hand. */
+footer{flex-wrap:wrap}
+.footer-nav{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:14px}
+.footer-nav a{color:#8d879a;text-decoration:none}
+.footer-nav a:hover{color:#fff}
+#contact .contact-btn--mail b{font-size:clamp(18px,2.6vw,30px);word-break:break-all}
+
 /* Before/After handle glow pulse while dragging */
 .ba-section.is-scrubbing .ba-handle,
 .ba-section.is-scrubbing [class*="handle"]{
