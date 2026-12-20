@@ -987,6 +987,17 @@
       btn.disabled = false;
       try { btn.focus({ preventScroll: true }); } catch (_) {}
       window.dispatchEvent(new CustomEvent("tm:ready"));
+      /* LANG-SWITCH (2026-12-20): the language button navigates to the
+         other page and stores a one-shot "tm-skip-gate" flag in
+         sessionStorage first, so a visitor who just switched language
+         lands INSIDE the new page instead of facing the gate again.
+         The flag is removed before entering, so a normal fresh visit
+         still shows the gate. The welcome sound stays silent until the
+         first click on the new page (browser autoplay rule) — the
+         visuals run exactly as after a normal Enter. */
+      let skip = false;
+      try { skip = sessionStorage.getItem("tm-skip-gate") === "1"; sessionStorage.removeItem("tm-skip-gate"); } catch (_) {}
+      if (skip) enter();
     }, reduce ? 0 : 750);
   };
   const early = window.__tmImgs || {};
