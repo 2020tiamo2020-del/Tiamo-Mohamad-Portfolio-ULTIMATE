@@ -238,3 +238,28 @@ html[dir="rtl"] .tm-hero-cv { -webkit-mask-image: radial-gradient(ellipse 60% 66
 
 /* cinematic dive after "Enter" (drawn by the block at the end of tm-intro.js) */
 .tm-warp { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 10002; pointer-events: none; display: block; background: transparent; }
+
+/* ==========================================================================
+   GATE TEMPLE (2026-12-21) — the gate becomes the Living Stone Temple:
+   the logo is the big title under the medallion, the small label sits above it,
+   temple glow columns breathe at the sides, the Enter button gets a gold rim,
+   and a small hint invites the visitor to move the cursor.
+   ========================================================================== */
+/* logo as the big title (replaces the Cinzel text name; the span keeps id #tmName) */
+.tm-intro-name { font-size: 0; letter-spacing: 0; text-shadow: none; }
+.tm-intro-logo { display: block; width: min(300px, 64vw); height: auto; filter: drop-shadow(0 0 18px rgba(139,53,255,.45)) drop-shadow(0 0 42px rgba(22,216,255,.18)); animation: tmFade 1.6s .6s ease backwards; }
+@media (max-height: 760px) { .tm-intro-logo { width: min(240px, 58vw); } }
+@media (max-height: 640px) { .tm-intro-logo { width: min(200px, 54vw); } }
+/* side glow columns — the temple pillars (CSS only, no pointer events) */
+.tm-side-glow { position: absolute; top: 0; bottom: 0; width: clamp(56px, 9vw, 140px); z-index: 1; pointer-events: none; animation: tmSideBreathe 6.5s ease-in-out infinite alternate; }
+.tm-side-l { left: 0; background: linear-gradient(90deg, rgba(139,53,255,.20), rgba(139,53,255,.05) 55%, transparent); }
+.tm-side-r { right: 0; background: linear-gradient(270deg, rgba(22,216,255,.18), rgba(22,216,255,.04) 55%, transparent); animation-delay: -3.2s; }
+@keyframes tmSideBreathe { from { opacity: .55; } to { opacity: 1; } }
+/* bottom hint */
+.tm-intro-hint { position: absolute; left: 0; right: 0; bottom: max(6px, 1.2vh); z-index: 2; text-align: center; pointer-events: none; font-family: var(--tm-ui); font-size: 8.5px; letter-spacing: .5em; margin-right: -.5em; text-transform: uppercase; color: var(--tm-mute); animation: tmFade 1.6s 1.2s ease backwards; transition: opacity .35s ease; }
+.tm-intro.tm-go .tm-intro-hint { opacity: 0; }
+[dir="rtl"] .tm-intro-hint { font-family: Cairo, Inter, "Segoe UI", Arial, sans-serif; font-size: 12px; letter-spacing: 0; margin-right: 0; text-transform: none; }
+/* gold Enter rim (warm gold, echoing the temple image — the blue identity stays) */
+.tm-enter::after { background: linear-gradient(90deg, transparent, #f5c86e, transparent); }
+.tm-intro .tm-enter:hover, .tm-intro .tm-enter:focus-visible { box-shadow: 0 0 0 1px rgba(150,200,255,.12), 0 0 34px rgba(96,156,255,.32), 0 0 22px rgba(245,200,110,.20), inset 0 0 26px rgba(120,180,255,.10); }
+@media (prefers-reduced-motion: reduce) { .tm-side-glow { animation: none; } }
