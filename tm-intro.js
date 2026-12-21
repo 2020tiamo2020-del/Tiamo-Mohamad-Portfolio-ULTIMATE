@@ -751,7 +751,7 @@
   };
 
   /* ------------------------------------------------------------ frame loop */
-  let ready = false, readyPending = false, entering = false, enterT = 0, handT = 0, raf = 0, alive = true, shown = 0, t0 = performance.now(), litT = 0;
+  let ready = false, readyPending = false, entering = false, entered = false, enterT = 0, handT = 0, raf = 0, alive = true, shown = 0, t0 = performance.now(), litT = 0;
   let cineCover = false, tilt = [0, 0], homeVisible = true, lastNow = 0, slow = 0, fast = 0, renderScale = 1;
   let amb = 0.55, inten = 1.1, zoomV = 0, opac = 1, alphaMode = 1, glow = 0, mk = 0, flood = 0;
   const ZOOM_MAX = 2.4, PUSH = 1500;
@@ -987,6 +987,24 @@
       btn.disabled = false;
       try { btn.focus({ preventScroll: true }); } catch (_) {}
       window.dispatchEvent(new CustomEvent("tm:ready"));
+      /* LANG-SWITCH v3 (2026-12-21): the language button navigates to the
+         other page and stores a one-shot "tm-skip-gate" flag in
+         sessionStorage first, so a visitor who just switched language
+         lands INSIDE the new page instead of facing the gate again.
+         Entering is TWO handlers that must run together on the same
+         click: enter() here builds Home, but ONLY script.js's click
+         handler removes #enterGate (v2 called enter() directly, so Home
+         was built under a gate that was never removed = black screen).
+         A programmatic click on the Enter button fires BOTH listeners
+         in the same order as a real click (enter() then p()), so the
+         gate is removed exactly as after a manual Enter. The flag is
+         removed before clicking, so a normal fresh visit still shows
+         the gate. The welcome sound stays silent until the first real
+         click on the new page (browser autoplay rule) — the visuals
+         run exactly as after a normal Enter. */
+      let skip = false;
+      try { skip = sessionStorage.getItem("tm-skip-gate") === "1"; sessionStorage.removeItem("tm-skip-gate"); } catch (_) {}
+      if (skip) btn.click();
     }, reduce ? 0 : 750);
   };
   const early = window.__tmImgs || {};
@@ -1081,8 +1099,8 @@
   };
 
   const enter = () => {
-    if (entering || !ready) return;
-    entering = true; enterT = performance.now(); sfxInit();
+    if (entering || !ready || entered) return;   /* entered: one entry per page load — a second enter() would build a second .tm-home / player / dust layer on top of the first (seen on the v2 black screen, when the gate stayed and a later click re-ran enter()) */
+    entering = true; entered = true; enterT = performance.now(); sfxInit();
     window.__tmGoing = true;
     if (window.__tmMark) window.__tmMark();
     gate.classList.add("tm-go");
