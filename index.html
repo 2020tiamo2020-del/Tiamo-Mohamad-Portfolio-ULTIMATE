@@ -53,7 +53,7 @@
 <link rel="stylesheet" href="creation-fx.min.css?v=m1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="creation-fx.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="story.min.css?v=m4" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="story.min.css?v=m4"></noscript>
 <link rel="stylesheet" href="scenes.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="scenes.min.css?v=m1"></noscript>
-<link rel="stylesheet" href="tm-intro.min.css?v=c3">
+<link rel="stylesheet" href="tm-intro.min.css?v=c2">
 <link rel="stylesheet" href="cine.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="cine.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="work-stage.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="work-stage.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="contact-fx.min.css?v=m3" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="contact-fx.min.css?v=m3"></noscript>
@@ -571,11 +571,9 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 <body>
 <div id="enterGate" class="enter-gate tm-intro" lang="en" role="dialog" aria-modal="true" aria-label="Enter portfolio">
   <div class="tm-intro-stage" id="tmIntroStage" aria-hidden="true"><canvas id="tmIntroCv"></canvas></div>
-  <i class="tm-side-glow tm-side-l" aria-hidden="true"></i>
-  <i class="tm-side-glow tm-side-r" aria-hidden="true"></i>
   <div class="tm-intro-ui">
+    <span class="tm-intro-name" id="tmName">TIAMO MOHAMAD</span>
     <span class="tm-intro-tag"><i></i><em data-en="Creative digital portfolio" data-ar="ملف أعمال رقمي إبداعي">Creative digital portfolio</em><i></i></span>
-    <span class="tm-intro-name" id="tmName"><img class="tm-intro-logo" src="images/main-logo.webp" alt="Tiamo Mohamad" width="300" height="150" decoding="async"></span>
   </div>
   <div class="tm-intro-load" aria-live="polite">
     <div class="tm-load-top"><span class="tm-load-num" id="tmLoadNum">000</span><span class="tm-load-pct">%</span></div>
@@ -587,7 +585,6 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
     <span class="tm-enter-word" data-en="Enter" data-ar="ادخل">Enter</span>
     <span class="tm-enter-sub"><span class="tm-eq" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span data-en="with sound" data-ar="مع الصوت">with sound</span></span>
   </button>
-  <span class="tm-intro-hint" data-en="Move to awaken the stone" data-ar="حرّك المؤشر ليستيقظ الحجر">Move to awaken the stone</span>
 </div>
 <div id="cursorDot" class="cursor-dot" aria-hidden="true"></div>
 <div id="cursorRing" class="cursor-ring" aria-hidden="true"></div>
@@ -743,7 +740,7 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 </footer><button class="music-mini" id="tmMini" type="button" aria-label="Pause music" tabindex="-1"><span class="mm-phones" aria-hidden="true"><i class="mm-band"></i><i class="mm-cup mm-l"></i><i class="mm-cup mm-r"></i><i class="mm-led mm-led-l"></i><i class="mm-led mm-led-r"></i></span><span class="mm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
 <button class="scroll-orbit" id="scrollOrbit" type="button" aria-label="Scroll to bottom"><span class="scroll-orbit-core">⌄</span><span class="scroll-orbit-ring"></span><span class="scroll-orbit-label" data-en="DOWN" data-ar="لأسفل">DOWN</span></button>
 <div class="media-lightbox" id="mediaLightbox" role="dialog" aria-modal="true" aria-label="Image viewer" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="Close">×</button><button class="lightbox-prev" type="button" aria-label="Previous">‹</button><button class="lightbox-next" type="button" aria-label="Next">›</button><div class="lightbox-stage"><img id="lightboxImage" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="lightbox-count" id="lightboxCount" aria-live="polite"></div><div class="lightbox-caption" data-en="CLICK OUTSIDE TO CLOSE · ESC" data-ar="اضغط خارج الصورة للإغلاق · ESC">CLICK OUTSIDE TO CLOSE · ESC</div></div></div><div id="toastHost" class="toast-host" aria-live="polite" aria-relevant="additions"></div>
-<script src="tm-intro.min.js?v=c9" defer></script><script src="script.min.js?v=m6" defer></script>
+<script src="tm-intro.min.js?v=c7" defer></script><script src="script.min.js?v=m6" defer></script>
 <script id="tm-defer-scripts">
 /* Speed: the 22 page scripts below no longer download while the gate is still fetching its 5 textures / compiling WebGL,
    and they no longer hold the browser's load event (the tab spinner) either: they start the moment the page has
@@ -870,6 +867,6 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 })();
 </script>
 <!-- TM-I18N-TAIL:BEGIN (generated by build_ar.py, do not edit by hand) -->
-<script>(function(){var b=document.getElementById("langBtn");if(!b)return;b.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();try{localStorage.setItem("tiamo-lang","ar");sessionStorage.setItem("tm-skip-gate","1")}catch(err){}location.href="ar.html"},true)})()</script>
+<script>(function(){var b=document.getElementById("langBtn");if(!b)return;b.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();try{localStorage.setItem("tiamo-lang","ar")}catch(err){}location.href="ar.html"},true)})()</script>
 <!-- TM-I18N-TAIL:END -->
 </body></html>

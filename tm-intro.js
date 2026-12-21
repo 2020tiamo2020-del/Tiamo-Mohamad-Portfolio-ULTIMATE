@@ -550,7 +550,7 @@
     dust = document.createElement("canvas"); dust.className = "tmx-dust"; dust.setAttribute("aria-hidden", "true"); heroEl.insertBefore(dust, homeImg.nextSibling);
     dctx = dust.getContext("2d");
     const rnd = (() => { let a = 7; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
-    dust.p = Array.from({ length: 300 }, (_, i) => {   /* GATE TEMPLE (2026-12-21): 240 -> 300 motes, so the dust reads clearly */
+    dust.p = Array.from({ length: 240 }, (_, i) => {
       const k = rnd(), tone = rnd();
       return { rho: 1.0 + Math.pow(k, 1.6) * 2.5, ph: rnd() * 6.2832, h: (rnd() - 0.5) * (0.35 + 0.5 * k), w: (0.04 + rnd() * 0.07) / Math.sqrt(1 + k * 3), sz: 0.5 + rnd() * 1.5, band: i % 28, tw: rnd() * 6.28,
         col: tone < 0.82 ? "205,225,255" : tone < 0.92 ? "150,115,255" : "95,225,205" };
@@ -579,7 +579,7 @@
       const sx = cx + x2 * f, sy = cy + y1 * f, dd = Math.hypot(sx - cx, sy - cy);
       if (dd < R * 0.93 || sx < -20 || sx > dW + 20 || sy < -20 || sy > dH + 20) continue;
       const band = d && on ? d[q.band] / 255 : 0;
-      let a = (on ? 0.30 + 0.9 * band + 0.5 * dHi : 0.42) * (0.55 + 0.45 * Math.sin(q.tw + now / 900)) * Math.min(1.4, f * f);   /* GATE TEMPLE (2026-12-21): brighter dust (idle 0.30 -> 0.42, music 0.22 -> 0.30) */
+      let a = (on ? 0.22 + 0.9 * band + 0.5 * dHi : 0.3) * (0.55 + 0.45 * Math.sin(q.tw + now / 900)) * Math.min(1.4, f * f);
       a *= 1 - clamp((dd - R * 2.7) / (R * 1.0), 0, 1); if (a < 0.02) continue;
       const r = clamp(q.sz * 0.8 * f * (1 + 0.6 * band * (on ? 1 : 0) + 0.3 * dBass), 0.35, 2.1);
       c.fillStyle = "rgba(" + q.col + "," + Math.min(1, a).toFixed(3) + ")"; c.beginPath(); c.arc(sx, sy, r, 0, 6.2832); c.fill();
@@ -716,8 +716,8 @@
     if (dist < 1) return;
     const cell = rect[2] / GW;                                      /* one field cell in screen px */
     const n = Math.max(1, Math.ceil(dist / (cell * 1.4)));          /* samples are spaced by distance, never by frame rate */
-    const rad = mode === "intro" ? 11.5 : 7;   /* GATE TEMPLE (2026-12-21): +35% — the glow follows the cursor visibly on the medallion rim */
-    const per = mode === "intro" ? 0.18 : 0.07;  /* +38% pour per step (home mode untouched) */
+    const rad = mode === "intro" ? 8.5 : 7;
+    const per = mode === "intro" ? 0.13 : 0.07;
     for (let i = 1; i <= n; i++) { const u = toUV(lpx + dx * i / n, lpy + dy * i / n); dep(u[0], u[1], per, rad); }
     lpx = px; lpy = py;
   };
@@ -751,7 +751,7 @@
   };
 
   /* ------------------------------------------------------------ frame loop */
-  let ready = false, readyPending = false, entering = false, entered = false, enterT = 0, handT = 0, raf = 0, alive = true, shown = 0, t0 = performance.now(), litT = 0;
+  let ready = false, readyPending = false, entering = false, enterT = 0, handT = 0, raf = 0, alive = true, shown = 0, t0 = performance.now(), litT = 0;
   let cineCover = false, tilt = [0, 0], homeVisible = true, lastNow = 0, slow = 0, fast = 0, renderScale = 1;
   let amb = 0.55, inten = 1.1, zoomV = 0, opac = 1, alphaMode = 1, glow = 0, mk = 0, flood = 0;
   const ZOOM_MAX = 2.4, PUSH = 1500;
@@ -987,24 +987,6 @@
       btn.disabled = false;
       try { btn.focus({ preventScroll: true }); } catch (_) {}
       window.dispatchEvent(new CustomEvent("tm:ready"));
-      /* LANG-SWITCH v3 (2026-12-21): the language button navigates to the
-         other page and stores a one-shot "tm-skip-gate" flag in
-         sessionStorage first, so a visitor who just switched language
-         lands INSIDE the new page instead of facing the gate again.
-         Entering is TWO handlers that must run together on the same
-         click: enter() here builds Home, but ONLY script.js's click
-         handler removes #enterGate (v2 called enter() directly, so Home
-         was built under a gate that was never removed = black screen).
-         A programmatic click on the Enter button fires BOTH listeners
-         in the same order as a real click (enter() then p()), so the
-         gate is removed exactly as after a manual Enter. The flag is
-         removed before clicking, so a normal fresh visit still shows
-         the gate. The welcome sound stays silent until the first real
-         click on the new page (browser autoplay rule) — the visuals
-         run exactly as after a normal Enter. */
-      let skip = false;
-      try { skip = sessionStorage.getItem("tm-skip-gate") === "1"; sessionStorage.removeItem("tm-skip-gate"); } catch (_) {}
-      if (skip) btn.click();
     }, reduce ? 0 : 750);
   };
   const early = window.__tmImgs || {};
@@ -1099,8 +1081,8 @@
   };
 
   const enter = () => {
-    if (entering || !ready || entered) return;   /* entered: one entry per page load — a second enter() would build a second .tm-home / player / dust layer on top of the first (seen on the v2 black screen, when the gate stayed and a later click re-ran enter()) */
-    entering = true; entered = true; enterT = performance.now(); sfxInit();
+    if (entering || !ready) return;
+    entering = true; enterT = performance.now(); sfxInit();
     window.__tmGoing = true;
     if (window.__tmMark) window.__tmMark();
     gate.classList.add("tm-go");
@@ -1374,9 +1356,7 @@
   });
 
   /* name: decode as soon as the fonts are in (the loader is already running underneath) */
-  /* GATE TEMPLE (2026-12-21): #tmName now holds the logo <img>, not text — splitting it
-     would wipe the image (split() sets textContent=""), so skip the glitch engine entirely. */
-  if (nameEl && !nameEl.querySelector("img")) {
+  if (nameEl) {
     const rig = split(nameEl);
     if (rig) {
       fontsReady().then(async () => {
