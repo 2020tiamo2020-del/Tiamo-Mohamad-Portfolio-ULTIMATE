@@ -79,9 +79,49 @@
     const s = el("span"); i18n(s, ch.en, ch.ar);
     b.append(k, s); tabs.appendChild(b); return b;
   });
+  /* ---------- preview cards (option 2): the chapter navigation ----------
+     One real-thumbnail card per chapter, replacing the tab bar visually
+     (the tabs stay in the DOM, hidden, so their handlers/paint keep working). */
+  const orientOf = ch => {
+    const k = (ch.kEn || "") + " " + (ch.kAr || "");
+    if (/LANDSCAPE/i.test(k)) return ["Landscape", "عرضي"];
+    if (/PORTRAIT/i.test(k)) return ["Portrait", "طولي"];
+    const r = (ch.items[0] && ch.items[0].ratio) || DEF_RATIO[ch.i] || 1;
+    return r < 1 ? ["Portrait", "طولي"] : ["Landscape", "عرضي"];
+  };
+  const countOf = ch => {
+    const n = ch.items.length, v = ch.vid;
+    const en = n + " " + (v ? (n === 1 ? "video" : "videos") : (n === 1 ? "photo" : "photos"));
+    let ar;
+    if (v) ar = n === 1 ? "فيديو واحد" : n === 2 ? "فيديوهان" : n <= 10 ? n + " فيديوهات" : n + " فيديو";
+    else ar = n === 1 ? "صورة واحدة" : n === 2 ? "صورتان" : n <= 10 ? n + " صور" : n + " صورة";
+    return [en, ar];
+  };
+  const cardThumb = ch => {
+    const f = ch.items[0]; if (!f) return "";
+    return f.t === "v" ? (f.poster || f.thumbURL || "") : (f.thumb || f.src || "");
+  };
+  const cardsEl = el("div", "ws-cards"); cardsEl.setAttribute("role", "tablist");
+  const cardEls = chapters.map(ch => {
+    const b = el("button", "ws-card"); b.type = "button"; b.setAttribute("role", "tab");
+    b.dataset.type = ch.vid ? "v" : "i";
+    const m = el("span", "ws-card-media");
+    const im = el("img"); im.alt = ""; im.decoding = "async"; im.loading = "lazy";
+    const u = cardThumb(ch); if (u) im.src = u;
+    im.addEventListener("error", () => im.remove());
+    const badge = el("i", "ws-badge"); badge.textContent = ch.vid ? "VIDEO" : "PHOTO";
+    const now = el("em", "ws-now");
+    m.append(im, badge, now);
+    const body = el("span", "ws-card-body");
+    const t = el("b", "ws-card-title"), meta = el("span", "ws-card-meta");
+    body.append(t, meta);
+    b.append(m, body);
+    b.addEventListener("click", () => { sfx(); scrollToChapter(ch.i); });
+    cardsEl.appendChild(b); return b;
+  });
   const prog = el("div", "ws-prog"); const progI = el("i"); prog.appendChild(progI);
   const kick = el("div", "ws-kick"); i18n(kick, "03 / SELECTED WORK", "03 / أعمال مختارة");
-  bar.append(kick, tabs, prog);
+  bar.append(kick, cardsEl, tabs, prog);
 
   const area = el("div", "ws-area");
   const ghost = el("div", "ws-ghost"); ghost.setAttribute("aria-hidden", "true"); const ghostS = el("span"); ghost.appendChild(ghostS);
@@ -249,6 +289,22 @@
       b.setAttribute("aria-label", chapters[k].key + " · " + T(chapters[k].en, chapters[k].ar));
     });
     frame.setAttribute("aria-label", T(ch.en, ch.ar) + " — " + (ch.at + 1) + "/" + ch.items.length);
+    paintCards();
+  }
+  /* ---------- preview cards: labels + active state (refreshed on every paintInfo, so language switches and scroll-switches follow) ---------- */
+  function paintCards() {
+    cardEls.forEach((b, k) => {
+      const ch = chapters[k], o = orientOf(ch), c = countOf(ch);
+      b.setAttribute("aria-selected", k === ci ? "true" : "false");
+      b.tabIndex = k === ci ? 0 : -1;
+      b.setAttribute("aria-label", ch.key + " · " + T(ch.en, ch.ar) + " · " + T(c[0], c[1]) + " · " + T(o[0], o[1]));
+      const t = $(".ws-card-title", b), mt = $(".ws-card-meta", b), nw = $(".ws-now", b);
+      t.dataset.en = ch.en; t.dataset.ar = ch.ar; t.textContent = T(ch.en, ch.ar);
+      mt.dataset.en = c[0] + " · " + o[0]; mt.dataset.ar = c[1] + " · " + o[1]; mt.textContent = T(mt.dataset.en, mt.dataset.ar);
+      nw.dataset.en = "NOW VIEWING"; nw.dataset.ar = "يُعرض الآن"; nw.textContent = T(nw.dataset.en, nw.dataset.ar);
+      const im = $("img", b);                                            // a poster/thumb that arrived late (frame capture) fills an empty card
+      if (im && !im.getAttribute("src")) { const u = cardThumb(ch); if (u) im.src = u; }
+    });
   }
   const thumbRatio = it => clamp(it.ratio || 0, 0.56, 1.78) || 1;
   function buildRail() {
@@ -432,7 +488,7 @@
   /* ---------- scroll -> chapter ---------- */
   let ticking = false, navTarget = null, navT = 0;
   const endNav = () => { clearTimeout(navT); if (navTarget == null) return; navTarget = null; onScroll(); };
-  ["wheel", "touchstart", "pointerdown"].forEach(ev => addEventListener(ev, e => { if (navTarget != null && !(e.target.closest && e.target.closest(".ws-tabs,.ws-tab"))) endNav(); }, { passive: true }));
+  ["wheel", "touchstart", "pointerdown"].forEach(ev => addEventListener(ev, e => { if (navTarget != null && !(e.target.closest && e.target.closest(".ws-tabs,.ws-tab,.ws-cards,.ws-card"))) endNav(); }, { passive: true }));
   const chapterFromScroll = () => {
     const r = root.getBoundingClientRect(), span = Math.max(1, root.offsetHeight - innerHeight);
     const p = clamp(-r.top / span, 0, 0.9999);
@@ -484,6 +540,11 @@
     const d = e.key === "ArrowRight" ? 1 : -1, k = clamp(ci + d, 0, chapters.length - 1);
     tabEls[k].focus(); scrollToChapter(k); e.preventDefault();
   });
+  cardsEl.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const d = e.key === "ArrowRight" ? 1 : -1, k = clamp(ci + d, 0, chapters.length - 1);
+    cardEls[k].focus(); scrollToChapter(k); e.preventDefault();
+  });
 
   /* ---------- input: swipe / drag / click / keys ---------- */
   let sx = 0, sy = 0, st = 0, drag = false;
@@ -524,7 +585,7 @@
       return;
     }
     if (!live || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
-    if (e.target.closest && e.target.closest(".ws-tabs")) return;
+    if (e.target.closest && e.target.closest(".ws-tabs,.ws-cards")) return;
     const nx = rtl() ? "ArrowLeft" : "ArrowRight", pv = rtl() ? "ArrowRight" : "ArrowLeft";
     if (e.key === nx) goItem(cur().at + 1); else if (e.key === pv) goItem(cur().at - 1);
   });
