@@ -2,12 +2,12 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><style>html,body{background:#05040a}</style><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preload" as="image" href="images/intro-albedo.jpg?v=6" fetchpriority="high"><link rel="preload" as="image" href="images/intro-normal.jpg?v=4" fetchpriority="high"><link rel="preload" as="image" href="images/intro-height.jpg?v=6" fetchpriority="high"><link rel="preload" as="image" href="images/intro-cavity.png?v=6" fetchpriority="high"><link rel="preload" as="image" href="images/intro-laser.png?v=7" fetchpriority="high">
+<link rel="preload" as="image" href="images/gate.webp" fetchpriority="high">
 <script>
 /* TM intro: (1) start the three 3D maps NOW (they used to start only after every other script had run),
    (2) one shared clock for everything that happens after "Enter". Times are ms after the click. Tune them here. */
 (function(){
-  var im={};["alb","nor","hei","cls","lz"].forEach(function(k){var i=new Image();i.decoding="async";try{i.fetchPriority="high"}catch(e){}i.src={alb:"images/intro-albedo.jpg?v=6",nor:"images/intro-normal.jpg?v=4",hei:"images/intro-height.jpg?v=6",cls:"images/intro-cavity.png?v=6",lz:"images/intro-laser.png?v=7"}[k];im[k]=i});
+  var im={};
   window.__tmImgs=im;
   var red=false;try{red=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
   var k=red?0.12:1, T0=0;
@@ -53,7 +53,7 @@
 <link rel="stylesheet" href="creation-fx.min.css?v=m1" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="creation-fx.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="story.min.css?v=m4" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="story.min.css?v=m4"></noscript>
 <link rel="stylesheet" href="scenes.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="scenes.min.css?v=m1"></noscript>
-<link rel="stylesheet" href="tm-intro.min.css?v=c2">
+<link rel="stylesheet" href="tm-intro.min.css?v=g2">
 <link rel="stylesheet" href="cine.min.css?v=m1" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="cine.min.css?v=m1"></noscript>
 <link rel="stylesheet" href="work-stage.min.css?v=m3" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="work-stage.min.css?v=m3"></noscript>
 <link rel="stylesheet" href="contact-fx.min.css?v=m3" media="print" onload="this.media='all';window.__tmCss&&__tmCss()"><noscript><link rel="stylesheet" href="contact-fx.min.css?v=m3"></noscript>
@@ -740,7 +740,7 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
 </footer><button class="music-mini" id="tmMini" type="button" aria-label="Pause music" tabindex="-1"><span class="mm-phones" aria-hidden="true"><i class="mm-band"></i><i class="mm-cup mm-l"></i><i class="mm-cup mm-r"></i><i class="mm-led mm-led-l"></i><i class="mm-led mm-led-r"></i></span><span class="mm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
 <button class="scroll-orbit" id="scrollOrbit" type="button" aria-label="Scroll to bottom"><span class="scroll-orbit-core">⌄</span><span class="scroll-orbit-ring"></span><span class="scroll-orbit-label" data-en="DOWN" data-ar="لأسفل">DOWN</span></button>
 <div class="media-lightbox" id="mediaLightbox" role="dialog" aria-modal="true" aria-label="Image viewer" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="Close">×</button><button class="lightbox-prev" type="button" aria-label="Previous">‹</button><button class="lightbox-next" type="button" aria-label="Next">›</button><div class="lightbox-stage"><img id="lightboxImage" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="lightbox-count" id="lightboxCount" aria-live="polite"></div><div class="lightbox-caption" data-en="CLICK OUTSIDE TO CLOSE · ESC" data-ar="اضغط خارج الصورة للإغلاق · ESC">CLICK OUTSIDE TO CLOSE · ESC</div></div></div><div id="toastHost" class="toast-host" aria-live="polite" aria-relevant="additions"></div>
-<script src="tm-intro.min.js?v=c8" defer></script><script src="script.min.js?v=m6" defer></script>
+<script src="tm-intro.js?v=g2" defer></script><script src="script.min.js?v=m6" defer></script>
 <script id="tm-defer-scripts">
 /* Speed: the 22 page scripts below no longer download while the gate is still fetching its 5 textures / compiling WebGL,
    and they no longer hold the browser's load event (the tab spinner) either: they start the moment the page has
@@ -758,7 +758,7 @@ position:relative;z-index:5;pointer-events:auto;cursor:pointer;animation:fmGrPul
   }
   function go(){
     if(started)return;started=true;
-    var w=new Image();w.decoding="async";try{w.fetchPriority="low"}catch(e){}w.src="images/home-bg.webp?v=2";(window.__tmImgs||(window.__tmImgs={})).bg=w;
+    var w=new Image();w.decoding="async";try{w.fetchPriority="low"}catch(e){}w.src="images/gate.webp";(window.__tmImgs||(window.__tmImgs={})).bg=w;
     var last=null;
     for(var i=0;i<L.length;i++){var sc=document.createElement("script");sc.async=false;sc.src=L[i];document.body.appendChild(sc);last=sc}
     if(!last){play();return}

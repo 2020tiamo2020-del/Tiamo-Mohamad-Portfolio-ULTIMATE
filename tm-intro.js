@@ -253,7 +253,7 @@
   let gl = null;
   try {
     const opt = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "default" };
-    gl = cv.getContext("webgl", opt) || cv.getContext("experimental-webgl", opt);
+    gl = null;   /* the gate is now a picture (see "gate art" below): no WebGL */
   } catch (_) { gl = null; }
 
   let prog = null, pprog = null, U = {}, PU = {}, quad = null, pbuf = null, PN = 0;
@@ -429,10 +429,10 @@
   let host = null;                                                 /* the hero element once we live there */
 
   /* ---- Home background: the new carved-stone picture takes the old logo's place (same centre + size as the old medallion) ---- */
-  const BG = { w: 1672, h: 941, ex: 838, ey: 466, d: 490 };       /* picture size, medallion centre, medallion ring diameter (px) */
+  const BG = { w: 2048, h: 1152, ex: 1029, ey: 431, d: 612 };       /* picture size, medallion centre, medallion ring diameter (px) */
   /* the three grooves of the medallion (picture px): the TM disc | ring C | ring B | fixed frame */
-  const G = [{ x: 836.45, y: 457.8, r: 153.3 }, { x: 836.45, y: 457.8, r: 173.45 }, { x: 836.45, y: 457.8, r: 190.76 }];       /* rebuilt rings: perfectly concentric, uniform width */
-  const RING_REF = 196;                                         /* half-size (picture px) of the ring images */
+  const G = [{ x: 1029, y: 431, r: 196 }, { x: 1029, y: 431, r: 222 }, { x: 1029, y: 431, r: 245 }];       /* rebuilt rings: perfectly concentric, uniform width */
+  const RING_REF = 252;                                         /* half-size (picture px) of the ring images */
   let homeImg = null, pl = null, plS = 1;
   const placeHomeImg = () => {
     if (!homeImg) return;
@@ -486,7 +486,7 @@
     for (const el of [pl.sh, pl.rim]) { el.style.left = (G[0].x * S - hr).toFixed(1) + "px"; el.style.top = (G[0].y * S - hr).toFixed(1) + "px"; el.style.width = el.style.height = (hr * 2).toFixed(1) + "px"; }
     pl.rim.style.width = pl.rim.style.height = (G[0].r * S * 2).toFixed(1) + "px"; pl.rim.style.left = (G[0].x * S - G[0].r * S).toFixed(1) + "px"; pl.rim.style.top = (G[0].y * S - G[0].r * S).toFixed(1) + "px";
     /* laser TM: the picture of the TM outline (baked from the old picture's coordinates x1.045), carried by the disc */
-    const LZ = { x: 698, y: 350, w: 277, h: 225 };
+    const LZ = { x: 888, y: 340, w: 288, h: 222 };
     pl.laser.style.left = (LZ.x * S).toFixed(1) + "px"; pl.laser.style.top = (LZ.y * S).toFixed(1) + "px";
     pl.laser.style.width = (LZ.w * S).toFixed(1) + "px"; pl.laser.style.height = (LZ.h * S).toFixed(1) + "px";
     for (const [el, g] of [[pl.lr1, G[1]], [pl.lr2, G[2]]]) { const rr = g.r * S; el.style.left = (g.x * S - rr).toFixed(1) + "px"; el.style.top = (g.y * S - rr).toFixed(1) + "px"; el.style.width = el.style.height = (rr * 2).toFixed(1) + "px"; }
@@ -670,11 +670,12 @@
       W = innerWidth; H = innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 1.5) * renderScale;
       const portrait = W < H * 0.9;
-      let S = Math.min(W * 0.8, H * 0.46) / RING_D * (portrait ? 1 : 1.12);
-      if (!portrait) S = Math.max(S, W / IMG_W * 1.02, H / IMG_H * 1.02);     /* wide screens: the relief covers the whole viewport */
-      R = RING_D / 2 * S;
-      cx = W / 2; cy = H * (portrait ? 0.36 : 0.385);
-      rect = [cx - EMB_X * S, cy - EMB_Y * S, IMG_W * S, IMG_H * S];
+      const S = portrait ? W / 660 : Math.max(W / 2048, H / 1152);       /* phones: fit the medallion; wide: cover */
+      R = 305 * S;
+      cx = W / 2 ; cy = portrait ? H * 0.36 : clamp(431 * S - (1152 * S - H) * 0.3, H * 0.3, H * 0.45);
+      const ax = cx - 1029 * S, ay = cy - 431 * S;
+      rect = [ax, ay, 2048 * S, 1152 * S];
+      stage.style.setProperty("--ax", ax + "px"); stage.style.setProperty("--ay", ay + "px"); stage.style.setProperty("--aw", 2048 * S + "px");
       gate.style.setProperty("--tm-r", R.toFixed(1) + "px");
       gate.style.setProperty("--tm-ty", Math.round(cy + R * 0.98 + 14) + "px");
     } else {
@@ -1011,14 +1012,28 @@
     if (tries > 0 || !im.src) im.src = SRC[k] + (tries ? "&r=" + tries + "_" + (Date.now() % 100000) : "");
     if (im.complete) { if (im.naturalWidth) ok(); else if (tries > 0 || early[k]) bad(); }
   };
-  ["alb", "nor", "hei", "cls", "lz"].forEach((k) => grab(k, 0));
+  /* ---------------- gate art: picture, side smoke, neon TM + rune columns (2048x1152 space) */
+  const art = document.createElement("div"); art.className = "ga";
+  const bit = (c, f, x, y, w, h) => '<div class="ga-n ' + c + '" style="left:' + x / 20.48 + '%;top:' + y / 11.52 + '%;width:' + w / 20.48 + '%;height:' + h / 11.52 + '%;--m:url(images/' + f + ')"><img src="images/' + f + '" alt=""><i></i></div>';
+  art.innerHTML = '<img class="ga-bg" src="images/gate.webp" alt=""><div class="ga-smoke l"><i></i><i></i></div><div class="ga-smoke r"><i></i><i></i></div>' +
+    bit("tm", "gate-tm.webp", 888, 340, 288, 222) + bit("rl", "gate-rune-l.webp", 302, 470, 90, 385) + bit("rr", "gate-rune-r.webp", 1650, 480, 95, 385);
+  stage.appendChild(art);
+  const hot = { tm: [888, 344, 1172, 558], rl: [285, 470, 410, 855], rr: [1630, 480, 1765, 865] };
+  addEventListener("pointermove", (e) => {
+    if (entering || !art.isConnected) return;
+    const r = art.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2048, v = (e.clientY - r.top) / r.height * 1152;
+    for (const k in hot) { const b = hot[k]; art.querySelector("." + k).classList.toggle("on", u > b[0] && v > b[1] && u < b[2] && v < b[3]); }
+  }, { passive: true });
+  const bg = art.querySelector(".ga-bg");
+  const gotArt = () => { state.alb = state.nor = state.hei = state.cls = state.lz = 1; };
+  bg.decode().then(gotArt, gotArt);
 
   /* GROUP 3 (2026-12-20): home-bg used to be a <link rel="preload"> in <head>.
      It now starts loading HERE, in the background while the gate is showing,
      so it is cached and ready by "Enter" and never visibly assembles.
      doHandoff() below reuses this same image element. */
   let homeBgPre = null;
-  try { homeBgPre = new Image(); homeBgPre.decoding = "async"; homeBgPre.src = "images/home-bg.webp?v=2"; } catch (_) { homeBgPre = null; }
+  try { homeBgPre = new Image(); homeBgPre.decoding = "async"; homeBgPre.src = "images/gate.webp"; } catch (_) { homeBgPre = null; }
 
   /* stand-in for the hollow-size map: every hollow behaves as a mid-size one */
   const flatCls = () => { const c = document.createElement("canvas"); c.width = c.height = 2; const x = c.getContext("2d"); x.fillStyle = "rgb(120,128,0)"; x.fillRect(0, 0, 2, 2); return c; };
@@ -1059,7 +1074,7 @@
   /* ---------------------------------------------------------- resize */
   layout();
   let rsT = 0;
-  addEventListener("resize", () => { clearTimeout(rsT); rsT = setTimeout(() => { if (alive && gl && prog) layout(); }, 120); }, { passive: true });
+  addEventListener("resize", () => { clearTimeout(rsT); rsT = setTimeout(() => { if (alive) layout(); }, 120); }, { passive: true });
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gl = null; fallback(); });
 
   raf = requestAnimationFrame(frame);
@@ -1082,7 +1097,7 @@
 
   const enter = () => {
     if (entering || !ready) return;
-    entering = true; enterT = performance.now(); sfxInit();
+    entering = true; enterT = performance.now(); sfxInit(); art.classList.add("go");
     window.__tmGoing = true;
     if (window.__tmMark) window.__tmMark();
     gate.classList.add("tm-go");
@@ -1119,7 +1134,7 @@
            gate was showing; fall back to a fresh <img> if it never arrived. */
         const bgImg = (homeBgPre && homeBgPre.complete && homeBgPre.naturalWidth) ? homeBgPre : document.createElement("img");
         bgImg.className = "tm-home-bg"; bgImg.alt = ""; bgImg.decoding = "async";
-        bgImg.setAttribute("aria-hidden", "true"); bgImg.draggable = false; bgImg.src = "images/home-bg.webp?v=2"; homeImg.appendChild(bgImg);
+        bgImg.setAttribute("aria-hidden", "true"); bgImg.draggable = false; bgImg.src = "images/gate.webp"; homeImg.appendChild(bgImg);
         buildPlayer();
         heroEl.insertBefore(homeImg, heroEl.firstChild); buildDust();
         /* pointer: hover = a gentle zoom / tilt of the player; click on the medallion = play / pause */
