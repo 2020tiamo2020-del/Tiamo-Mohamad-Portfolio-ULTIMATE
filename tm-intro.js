@@ -639,7 +639,7 @@
     let jx = 0, jy = 0; for (const t0 of STRAIN) { const e = ta - t0; if (e > 0 && e < 0.2) { const a = Math.exp(-e * 38); jx += 0.9 * Math.sin(e * 120) * a; jy += 0.6 * Math.cos(e * 95) * a; } }
     const sc = 1 + 0.038 * L + 0.02 * plHov + 0.01 * plBass * L;
     pl.g.style.transform = "translate3d(" + jx.toFixed(2) + "px," + (-R * 0.035 * lift + jy).toFixed(2) + "px," + (R * 0.05 * lift).toFixed(1) + "px) scale(" + sc.toFixed(4) + ")";
-    const lzI = clamp((L - 0.3) / 0.7, 0, 1), pulse = 0.72 + 0.28 * Math.sin(now / 380) + 0.55 * plBass;
+    const lzI = Math.max(clamp((L - 0.3) / 0.7, 0, 1), plHov), pulse = 0.72 + 0.28 * Math.sin(now / 380) + 0.55 * plBass;
     /* the hit: a damped bounce of the whole stone (scale punch + a hop + a short tremor) */
     if (hitAt && now >= hitAt) {
       const x = (now - hitAt) / 1000;
@@ -657,7 +657,7 @@
     if (fv > 0) { flashOn = true; pl.laser.style.filter = "drop-shadow(0 0 " + (2 + 16 * fv).toFixed(1) + "px rgba(70,160,255," + (0.55 + 0.4 * fv).toFixed(2) + ")) brightness(" + (1 + 0.9 * fv).toFixed(2) + ")"; }
     else if (flashOn) { flashOn = false; pl.laser.style.filter = ""; }
     pl.lr1.style.opacity = pl.lr2.style.opacity = (L * Math.min(1, 0.55 + 0.5 * plBass + 0.12 * Math.sin(now / 520))).toFixed(3);
-    pl.core.style.filter = L > 0.01 ? "brightness(" + (1 - 0.42 * lzI + 0.08 * plBass).toFixed(3) + ") saturate(" + (1 - 0.15 * lzI).toFixed(2) + ")" : "none";
+    pl.core.style.filter = L > 0.01 || lzI > 0.01 ? "brightness(" + (1 - 0.42 * lzI + 0.08 * plBass).toFixed(3) + ") saturate(" + (1 - 0.15 * lzI).toFixed(2) + ")" : "none";
     pl.hole.style.opacity = L > 0.004 ? "1" : "0";
     pl.sh.style.opacity = (0.6 * L).toFixed(3); pl.sh.style.transform = "translate(" + (R * 0.055 * L).toFixed(1) + "px," + (R * 0.085 * L).toFixed(1) + "px) scale(" + (1.05 + 0.06 * L).toFixed(3) + ")";
     pl.rim.style.opacity = Math.max(L * (0.45 + 0.55 * plBass + 0.1 * Math.sin(now / 420)), 0.85 * fv).toFixed(3);
@@ -1015,10 +1015,10 @@
   /* ---------------- gate art: picture, side smoke, neon TM + rune columns (2048x1152 space) */
   const art = document.createElement("div"); art.className = "ga";
   const bit = (c, f, x, y, w, h) => '<div class="ga-n ' + c + '" style="left:' + x / 20.48 + '%;top:' + y / 11.52 + '%;width:' + w / 20.48 + '%;height:' + h / 11.52 + '%;--m:url(images/' + f + ')"><img src="images/' + f + '" alt=""><i></i></div>';
-  art.innerHTML = '<img class="ga-bg" src="images/gate.webp" alt=""><div class="ga-smoke l"><i></i><i></i></div><div class="ga-smoke r"><i></i><i></i></div>' +
+  art.innerHTML = '<img class="ga-bg" src="images/gate.webp" alt=""><div class="ga-mist l sl"><div><i></i><i></i><b></b><b></b></div></div><div class="ga-mist r sr"><div><i></i><i></i><b></b><b></b></div></div>' +
     bit("tm", "gate-tm.webp", 888, 340, 288, 222) + bit("rl", "gate-rune-l.webp", 302, 470, 90, 385) + bit("rr", "gate-rune-r.webp", 1650, 480, 95, 385);
   stage.appendChild(art);
-  const hot = { tm: [888, 344, 1172, 558], rl: [285, 470, 410, 855], rr: [1630, 480, 1765, 865] };
+  const hot = { sl: [40, 250, 430, 960], sr: [1620, 250, 2010, 960], tm: [888, 344, 1172, 558], rl: [285, 470, 410, 855], rr: [1630, 480, 1765, 865] };
   addEventListener("pointermove", (e) => {
     if (entering || !art.isConnected) return;
     const r = art.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2048, v = (e.clientY - r.top) / r.height * 1152;

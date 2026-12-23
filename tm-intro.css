@@ -226,7 +226,7 @@ html[dir="rtl"] .tm-hero-cv { -webkit-mask-image: radial-gradient(ellipse 60% 66
 .tmx-ring-c .tmx-ring-lit { -webkit-mask-image: url("images/gate-ring-c.webp"); mask-image: url("images/gate-ring-c.webp"); }
 
 /* v9 · laser TM: when the disc is up, the letters are drawn as thin glowing blue laser lines, the ring edges too */
-.tmx-laser { position: absolute; opacity: 0; background: url("images/gate-tm.webp") 0 0 / 100% 100% no-repeat; pointer-events: none; filter: drop-shadow(0 0 2px rgba(60,150,255,.55)); }
+.tmx-laser { position: absolute; opacity: 0; background: url("images/gate-laser.webp") 0 0 / 100% 100% no-repeat; pointer-events: none; filter: drop-shadow(0 0 2px rgba(60,150,255,.55)); }
 .tmx-lring { position: absolute; opacity: 0; border-radius: 50%; box-sizing: border-box; border: 1px solid rgba(150,205,255,.9); box-shadow: 0 0 6px 0 rgba(60,150,255,.85), inset 0 0 6px 0 rgba(60,150,255,.5); pointer-events: none; }
 
 /* v10 · the cavity under the lifted disc is the same stone, in shadow (not a black hole); 3D dust canvas behind the content */
@@ -243,10 +243,10 @@ html[dir="rtl"] .tm-hero-cv { -webkit-mask-image: radial-gradient(ellipse 60% 66
 .ga{position:absolute;left:var(--ax);top:var(--ay);width:var(--aw);aspect-ratio:16/9;pointer-events:none}
 .ga-bg{width:100%;height:100%;display:block}
 @media (max-aspect-ratio:9/10){.ga-bg{-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent)}}
-.ga-smoke{position:absolute;top:0;bottom:0;width:24%;overflow:hidden;mix-blend-mode:screen;-webkit-mask-image:linear-gradient(90deg,#000 25%,transparent);mask-image:linear-gradient(90deg,#000 25%,transparent)}
-.ga-smoke.l{left:0}.ga-smoke.r{right:0;transform:scaleX(-1)}
-.ga-smoke i{position:absolute;left:0;top:0;width:100%;height:200%;background:url(images/gate-smoke.webp) 0 0/100% 50%;opacity:.3;animation:gaUp 38s linear infinite}
-.ga-smoke i+i{left:-20%;width:150%;animation-duration:61s;opacity:.2}
+
+
+
+
 @keyframes gaUp{to{transform:translateY(-50%)}}
 .ga-n{position:absolute}
 .ga-n img,.ga-n i{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .45s}
@@ -258,5 +258,18 @@ html[dir="rtl"] .tm-hero-cv { -webkit-mask-image: radial-gradient(ellipse 60% 66
 @media (hover:none){.ga-n img{animation:gaPulse 5s ease-in-out infinite}}
 @keyframes gaPulse{50%{opacity:.9}}
 .tm-intro-name{text-shadow:0 2px 14px #000,0 0 4px #000}
-@media (prefers-reduced-motion:reduce){.ga-smoke i,.ga-n i,.ga-n img{animation:none!important}}
-.ga-n.rl img,.ga-n.rr img{filter:brightness(2.4) drop-shadow(0 0 4px #c79bff) drop-shadow(0 0 10px #9b4dff) drop-shadow(0 0 24px #7a2cff)}.ga-smoke{opacity:.8}
+@media (prefers-reduced-motion:reduce){}
+.ga-n.rl img,.ga-n.rr img{filter:brightness(2.4) drop-shadow(0 0 4px #c79bff) drop-shadow(0 0 10px #9b4dff) drop-shadow(0 0 24px #7a2cff)}
+
+.ga-mist{position:absolute;top:13.02%;width:22.95%;height:78.125%;overflow:hidden;mix-blend-mode:screen;opacity:0;transition:opacity 1.2s ease;-webkit-mask:url(images/gate-depth-l.webp) 0 0/100% 100%;mask:url(images/gate-depth-l.webp) 0 0/100% 100%}
+.ga-mist.sl{left:0}.ga-mist.sr{right:0;-webkit-mask-image:url(images/gate-depth-r.webp);mask-image:url(images/gate-depth-r.webp)}
+.ga-mist>div{position:absolute;inset:0;transform:translate(-22%,8%) scale(.9);transition:transform 1.8s cubic-bezier(.2,.8,.2,1)}
+.ga-mist.sr>div{transform:translate(22%,8%) scale(.9)}
+.ga-mist.on{opacity:1}.ga-mist.on>div{transform:none}
+.ga-mist i,.ga-mist b{position:absolute;left:0;top:0;width:100%;height:200%;animation:gaUp 17s linear infinite}
+.ga-mist i{background:url(images/gate-smoke.webp) 0 0/100% 50%;filter:brightness(1.7) saturate(1.3)}
+.ga-mist i+i{left:-30%;width:160%;animation-duration:29s}
+.ga-mist b{background:url(images/gate-sparks.webp) 0 0/70% 50%;animation-duration:22s}
+.ga-mist b+b{background-size:45% 25%;background-position:60% 0;animation-duration:38s;opacity:.7}
+@media (hover:none){.ga-mist{opacity:.55}.ga-mist>div,.ga-mist.sr>div{transform:none}}
+@media (prefers-reduced-motion:reduce){.ga-mist i,.ga-mist b{animation:none}}
