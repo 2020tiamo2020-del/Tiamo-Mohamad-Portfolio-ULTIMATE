@@ -1018,10 +1018,34 @@
   art.innerHTML = '<img class="ga-bg" src="images/gate.webp" alt=""><div class="ga-mist l sl"><div><i></i><i></i><b></b><b></b></div></div><div class="ga-mist r sr"><div><i></i><i></i><b></b><b></b></div></div>' +
     bit("tm", "gate-tm.webp", 888, 340, 288, 222) + bit("rl", "gate-rune-l.webp", 302, 470, 90, 385) + bit("rr", "gate-rune-r.webp", 1650, 480, 95, 385);
   stage.appendChild(art);
-  const hot = { sl: [40, 250, 430, 960], sr: [1620, 250, 2010, 960], tm: [888, 344, 1172, 558], rl: [285, 470, 410, 855], rr: [1630, 480, 1765, 865] };
+  /* side mist: follows how close the pointer is, breathes in and drifts out (never a hard on/off) */
+  const mist = [["sl", 40, 430, -1], ["sr", 1620, 2010, 1]].map(([k, x0, x1, dir]) => { const el = art.querySelector("." + k); return { el, in: el.firstElementChild, x0, x1, dir, to: 0, cur: 0, ty: 0, y: 0 }; });
+  const aim = (u, v) => mist.forEach((m) => {
+    const d = Math.hypot(Math.max(m.x0 - u, 0, u - m.x1), Math.max(250 - v, 0, v - 960)), n = clamp(1 - d / 380, 0, 1);
+    m.to = n * n * (3 - 2 * n); if (m.to > 0) m.ty = clamp((v - 620) / 500, -1, 1);
+  });
+  document.documentElement.addEventListener("pointerleave", () => aim(-9999, -9999));
+  if (!matchMedia("(hover: none)").matches) {
+    let last = performance.now();
+    const flow = (now) => {
+      if (!art.isConnected) return;
+      const dt = Math.min(64, now - last); last = now;
+      for (const m of mist) {
+        m.cur += (m.to - m.cur) * (1 - Math.exp(-dt / (m.to > m.cur ? 650 : 1500)));
+        m.y += (m.ty - m.y) * (1 - Math.exp(-dt / 900));
+        const away = 1 - m.cur;
+        m.el.style.opacity = m.cur.toFixed(3);
+        m.in.style.transform = "translate(" + (m.dir * away * 12).toFixed(2) + "%," + (away * 5 + m.y * 5).toFixed(2) + "%) scale(" + (0.94 + 0.06 * m.cur).toFixed(3) + ")";
+      }
+      requestAnimationFrame(flow);
+    };
+    requestAnimationFrame(flow);
+  }
+  const hot = { tm: [888, 344, 1172, 558], rl: [285, 470, 410, 855], rr: [1630, 480, 1765, 865] };
   addEventListener("pointermove", (e) => {
     if (entering || !art.isConnected) return;
     const r = art.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2048, v = (e.clientY - r.top) / r.height * 1152;
+    aim(u, v);
     for (const k in hot) { const b = hot[k]; art.querySelector("." + k).classList.toggle("on", u > b[0] && v > b[1] && u < b[2] && v < b[3]); }
   }, { passive: true });
   const bg = art.querySelector(".ga-bg");

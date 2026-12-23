@@ -22,11 +22,10 @@
 @media (prefers-reduced-motion:reduce){}
 .ga-n.rl img,.ga-n.rr img{filter:brightness(2.4) drop-shadow(0 0 4px #c79bff) drop-shadow(0 0 10px #9b4dff) drop-shadow(0 0 24px #7a2cff)}
 
-.ga-mist{position:absolute;top:13.02%;width:22.95%;height:78.125%;overflow:hidden;mix-blend-mode:screen;opacity:0;transition:opacity 1.2s ease;-webkit-mask:url(images/gate-depth-l.webp) 0 0/100% 100%;mask:url(images/gate-depth-l.webp) 0 0/100% 100%}
+.ga-mist{position:absolute;top:13.02%;width:22.95%;height:78.125%;overflow:hidden;mix-blend-mode:screen;opacity:0;-webkit-mask:url(images/gate-depth-l.webp) 0 0/100% 100%;mask:url(images/gate-depth-l.webp) 0 0/100% 100%}
 .ga-mist.sl{left:0}.ga-mist.sr{right:0;-webkit-mask-image:url(images/gate-depth-r.webp);mask-image:url(images/gate-depth-r.webp)}
-.ga-mist>div{position:absolute;inset:0;transform:translate(-22%,8%) scale(.9);transition:transform 1.8s cubic-bezier(.2,.8,.2,1)}
+.ga-mist>div{position:absolute;inset:-14%;transform:translate(-22%,8%) scale(.9);}
 .ga-mist.sr>div{transform:translate(22%,8%) scale(.9)}
-.ga-mist.on{opacity:1}.ga-mist.on>div{transform:none}
 .ga-mist i,.ga-mist b{position:absolute;left:0;top:0;width:100%;height:200%;animation:gaUp 17s linear infinite}
 .ga-mist i{background:url(images/gate-smoke.webp) 0 0/100% 50%;filter:brightness(1.7) saturate(1.3)}
 .ga-mist i+i{left:-30%;width:160%;animation-duration:29s}
