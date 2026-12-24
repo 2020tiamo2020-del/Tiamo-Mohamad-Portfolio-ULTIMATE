@@ -9,10 +9,12 @@ console.info("[rail-glass v8] loaded");
   const sync = () => {
     if (isOpen() && !locked) { locked = true; lockY = scrollY; root.classList.add("lb-lock"); console.info("[rail-glass v8] lightbox open: page locked, wheel = next/prev"); }
     else if (!isOpen() && locked) { locked = false; root.classList.remove("lb-lock"); }
+    /* a blocking wheel listener makes Firefox scroll stutter: attach it only while the viewer is open */
+    window[isOpen() ? "addEventListener" : "removeEventListener"]("wheel", onWheel, { passive: false, capture: true });
   };
   new MutationObserver(sync).observe(lb, { attributes: true, attributeFilter: ["class"] }); sync();
   addEventListener("scroll", () => { if (locked && Math.abs(scrollY - lockY) > 1) scrollTo({ top: lockY, behavior: "instant" }); }, { passive: true });
-  addEventListener("wheel", e => {
+  function onWheel(e) {
     if (!isOpen()) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const now = performance.now();
@@ -25,7 +27,7 @@ console.info("[rail-glass v8] loaded");
     if (Math.abs(acc) >= 40 && now - lastNav > 450) {
       lastNav = now; const b = lb.querySelector(acc > 0 ? ".lightbox-next" : ".lightbox-prev"); acc = 0; b && b.click();
     }
-  }, { passive: false, capture: true });
+  }
   lb.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
   document.addEventListener("keydown", e => { if (isOpen() && [" ", "PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(e.key)) e.preventDefault(); }, true);
 })();

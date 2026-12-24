@@ -175,3 +175,12 @@ html[data-theme="light"] .yt-player,body.light .yt-player{box-shadow:0 24px 60px
   .yt-card:hover,.yt-chip:hover,.yt-btn:hover,.yt-play:hover{transform:none}
   .yt-player:hover .yt-poster,.yt-card:hover .yt-thumb img{transform:none}
 }
+
+/* ---- smooth scrolling: drop the per-frame effects (live blur behind cards, blurred breathing glow, parallax) ---- */
+.yt-chip,.yt-info,.yt-card,.yt-pl-tag,.yt-play,.yt-cplay,.yt-chan,.yt-card *,.yt-player *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.yt-glow{filter:none!important;animation:none!important;will-change:auto!important;opacity:.55}
+.yt-glow i:nth-child(1){background:radial-gradient(closest-side,rgba(139,53,255,.2),transparent)!important}
+.yt-glow i:nth-child(2){background:radial-gradient(closest-side,rgba(255,42,80,.17),transparent)!important}
+.yt-glow i:nth-child(3){background:radial-gradient(closest-side,rgba(255,179,71,.09),transparent)!important}
+.yt-bgfx{transform:scaleX(-1) scale(1.06)!important;filter:none!important}
+.yt-card{transition:transform .25s ease,border-color .25s ease!important}

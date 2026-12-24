@@ -353,7 +353,8 @@ const onPortalWheel = e => {
   show(cur + (forward ? 1 : -1), forward ? "next" : "prev", true);
 };
 /* capture on document so Lenis never moves the page; navigation runs here */
-document.addEventListener("wheel", onPortalWheel, { passive: false, capture: true });
+new MutationObserver(() => document[v.classList.contains("open") ? "addEventListener" : "removeEventListener"]("wheel", onPortalWheel, { passive: false, capture: true }))
+  .observe(v, { attributes: true, attributeFilter: ["class"] });
 v.addEventListener("wheel", onPortalWheel, { passive: false });
 
 let sx = 0, sy = 0;
