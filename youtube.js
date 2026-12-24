@@ -13,6 +13,9 @@
    thumb  = local thumbnail path inside images/ (320×180, 16:9)
    dur    = optional duration text shown on the card and in the active panel (m:ss)                        */
 const VIDEOS = [
+  { id: "weWLeVmgz-o", pl: "p1", en: "الضمان في مصر: القانون بيقول حاجة… والواقع بيقول حاجة تانية 🔴⚖️ (سنين ضمان مش سنة!)", ar: "الضمان في مصر: القانون بيقول حاجة… والواقع بيقول حاجة تانية 🔴⚖️ (سنين ضمان مش سنة!)", thumb: "images/yt-weWLeVmgz-o.jpg", dur: "" },
+  { id: "u6PkbCk38VU", pl: "p1", en: "VPN مجاني؟ إنت بتبيع نفسك مجانًا - 281 تطبيق بيراقبوك 🔒", ar: "VPN مجاني؟ إنت بتبيع نفسك مجانًا - 281 تطبيق بيراقبوك 🔒", thumb: "images/yt-u6PkbCk38VU.jpg", dur: "" },
+  { id: "3w9hVWdvCiA", pl: "p1", en: "اللقاء الأخير  _  فيلم مؤثر قصير :  المشهد كامل بالقناة", ar: "اللقاء الأخير  _  فيلم مؤثر قصير :  المشهد كامل بالقناة", thumb: "images/yt-3w9hVWdvCiA.jpg", dur: "" },
   { id: "9cymJKrffgE", pl: "p2", en: "The Last Meeting | An Emotional Short Film", ar: "اللقاء الأخير — فيلم قصير", thumb: "images/yt-v2-1.jpg", dur: "5:37" },
   { id: "bLhs79u_jAI", pl: "p4", en: "AI News in One Minute: Figma, Canva & Kling 4.5", ar: "آخر أخبار الذكاء الاصطناعي في دقيقة", thumb: "images/yt-v4-1.jpg", dur: "1:13" },
   { id: "H-ukVIyi5eQ", pl: "p1", en: "AI Inside Photoshop, Figma & Canva", ar: "الذكاء الاصطناعي جوه فوتوشوب وفيجما وكانفا", thumb: "images/yt-v1-2.jpg", dur: "1:52" },
