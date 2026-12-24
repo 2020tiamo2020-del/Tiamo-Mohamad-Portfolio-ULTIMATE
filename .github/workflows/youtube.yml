@@ -10,7 +10,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Add new videos
         run: |
           python3 - <<'PY'
@@ -29,19 +29,26 @@ jobs:
           page = get("https://www.youtube.com/@tiamostudio")
           cid = re.search(r'(?:"externalId":"|/channel/)(UC[\w-]{22})', page).group(1)
           new = [v for v in feed("channel_id=" + cid) if v[0] and ('id: "%s"' % v[0]) not in js]
-          if not new:
-              sys.exit(print("no new videos"))
+          old = js
 
-          # which playlist is each new video in? (youtube.js keeps the start of every playlist id)
+          # playlist of every video (specific playlists win over the general p1)
           where = {}
-          try:
-              ids = set(re.findall(r"PL[\w-]{32}", get("https://www.youtube.com/@tiamostudio/playlists")))
-              for key, start in re.findall(r'(p\d): \{ en: .*?list=(PL[\w-]+)', js):
-                  for full in [i for i in ids if i.startswith(start)][:1]:
-                      for v in feed("playlist_id=" + full):
-                          where.setdefault(v[0], key)
-          except Exception as e:
-              print("playlists not read:", e)
+          lists = dict(re.findall(r'(p\d): \{ en: .*?list=(PL[\w-]+)', js))
+          for key in ("p2", "p3", "p4", "p1"):
+              found = []
+              try:
+                  found += [v[0] for v in feed("playlist_id=" + lists[key])]
+              except Exception as e:
+                  print(key, "feed not read:", e)
+              try:
+                  found += re.findall(r'"(?:videoId|contentId)":"([\w-]{11})"', get("https://www.youtube.com/playlist?list=" + lists[key]))
+              except Exception as e:
+                  print(key, "page not read:", e)
+              print(key, len(set(found)), "videos in playlist")
+              for vid in found:
+                  where.setdefault(vid, key)
+          # confirmed by the owner's own playlist links
+          where.update({"weWLeVmgz-o": "p4", "uVYNDvIJ6tk": "p3", "3w9hVWdvCiA": "p2", "u6PkbCk38VU": "p1"})
 
           lines = ""
           for vid, title, _ in sorted(new, key=lambda v: v[2], reverse=True):
@@ -50,8 +57,14 @@ jobs:
               t = json.dumps(title, ensure_ascii=False)
               lines += '  { id: "%s", pl: "%s", en: %s, ar: %s, thumb: "%s", dur: "" },\n' % (vid, where.get(vid, "p1"), t, t, thumb)
           js = js.replace("const VIDEOS = [\n", "const VIDEOS = [\n" + lines, 1)
+          # move videos this robot added earlier (they have no duration) into their real playlist
+          js = re.sub(r'(id: "([\w-]{11})", pl: ")(p\d)(".*?dur: "")', lambda m: m[1] + where.get(m[2], m[3]) + m[4], js)
+          # these playlist ids are short: let the "Full playlist" button open them
+          js = js.replace("m[1].length >= 18", "m[1].length >= 13")
+          if js == old:
+              sys.exit(print("nothing to change"))
           open("youtube.js", "w", encoding="utf-8").write(js)
-          print(lines)
+          print(lines or "playlists updated")
           PY
       - name: Save and republish
         env:
