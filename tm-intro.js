@@ -1451,7 +1451,7 @@
     ringK: 2.9,                       /* outer stone ring radius of the Home medallion, in medallion radii    */
     speed: [[0, 0], [1000, .3], [1900, .55], [2700, .9], [3500, 1.4], [3900, 2.3], [5200, 1.9], [6000, .5], [6900, .1], [9000, .06]]
   };
-  var SRC = { tb: "cine-tunnel-b.webp", ta: "cine-tunnel-a.webp", ea: "cine-energy-a.webp", eb: "cine-energy-b.webp", sp: "cine-space.webp", rk: "cine-rocks.webp" };
+  var SRC = { tb: "portal-tunnel-b.webp", ta: "portal-tunnel-a.webp", ea: "portal-energy-a.webp", eb: "portal-energy-b.webp", sp: "portal-space.webp", rk: "portal-rocks.webp" };
   var LC = { tb: [.5, .482], ta: [.5, .484], ea: [.5, .467], eb: [.5, .467] };   /* where the light sits in each picture */
   var RING_E = .306;                                                              /* outer ring radius of the energy picture / its width */
   var IM = {}, loaded = 0, bad = false, started = false;
@@ -1534,7 +1534,7 @@
       var sway = W * .045 * Math.sin((t - 3500) / 640) * swW;
       var roll = (.035 * Math.sin((t - 3500) / 640 + .6) * swW) + amp * .0006 * Math.sin(t * .037);
 
-      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = tun; ctx.fillStyle = "rgb(3,5,11)"; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = tun; ctx.fillStyle = "rgb(7,4,10)"; ctx.fillRect(0, 0, W, H);
 
       ctx.save();
       ctx.translate(vx + shx, vy + shy); ctx.rotate(roll); ctx.translate(-vx, -vy);
@@ -1565,7 +1565,7 @@
           var sd = seed[i], u = fr(P * 1.7 * sd[2] + i * .6180339), r1 = rmax * u * u * .98 + 14, r2 = r1 + (10 + v * rmax * .06) * (.4 + u) * sd[2];
           var ca = Math.cos(sd[0]), sa = Math.sin(sd[0]);
           ctx.globalAlpha = sv * u * (.35 + .5 * eW); ctx.lineWidth = .8 + 2.2 * u * sd[1];
-          ctx.strokeStyle = eW > .5 ? "rgb(140,185,255)" : "rgb(120,150,230)";
+          ctx.strokeStyle = eW > .5 ? "rgb(222,137,240)" : "rgb(194,111,216)";
           ctx.beginPath(); ctx.moveTo(vx + ca * r1, vy + sa * r1); ctx.lineTo(vx + ca * r2, vy + sa * r2); ctx.stroke();
         }
       }
@@ -1592,10 +1592,10 @@
       var gl = Math.max(bl * .8, chg * .75 * (1 - fl));
       if (gl > .01) {
         var gr = ctx.createRadialGradient(vx, vy, 0, vx, vy, vm * lerp(.18, .75, Math.max(chg, bl)));
-        gr.addColorStop(0, "rgba(190,215,255," + gl.toFixed(3) + ")"); gr.addColorStop(.4, "rgba(70,110,255," + (gl * .45).toFixed(3) + ")"); gr.addColorStop(1, "rgba(20,40,160,0)");
+        gr.addColorStop(0, "rgba(255,159,240," + gl.toFixed(3) + ")"); gr.addColorStop(.4, "rgba(152,81,240," + (gl * .45).toFixed(3) + ")"); gr.addColorStop(1, "rgba(71,30,150,0)");
         ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
       }
-      if (fl > .01) { ctx.globalAlpha = Math.min(1, fl * 1.1); ctx.fillStyle = "rgb(200,220,255)"; ctx.fillRect(0, 0, W, H); }
+      if (fl > .01) { ctx.globalAlpha = Math.min(1, fl * 1.1); ctx.fillStyle = "rgb(255,163,240)"; ctx.fillRect(0, 0, W, H); }
       ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     }
 
@@ -1606,9 +1606,9 @@
       var tg = o.target ? o.target() : null, hx = tg ? tg.x : vp0.x, hy = tg ? tg.y : vp0.y, vm = Math.min(W, H);
       var F = x < 0 ? Math.pow(ss((x + 140) / 140), 2) : Math.exp(-x / 260);
       if (F > .01) {
-        ctx2.globalAlpha = Math.min(1, F) * .7; ctx2.fillStyle = "rgb(205,228,255)"; ctx2.fillRect(0, 0, W, H);
+        ctx2.globalAlpha = Math.min(1, F) * .7; ctx2.fillStyle = "rgb(255,169,240)"; ctx2.fillRect(0, 0, W, H);
         ctx2.globalCompositeOperation = "lighter"; ctx2.save(); ctx2.translate(hx, hy); ctx2.scale(1, .035);
-        var g2 = ctx2.createRadialGradient(0, 0, 0, 0, 0, W * .9); g2.addColorStop(0, "rgba(170,210,255," + Math.min(1, F).toFixed(3) + ")"); g2.addColorStop(1, "rgba(60,110,255,0)");
+        var g2 = ctx2.createRadialGradient(0, 0, 0, 0, 0, W * .9); g2.addColorStop(0, "rgba(252,155,240," + Math.min(1, F).toFixed(3) + ")"); g2.addColorStop(1, "rgba(142,81,240,0)");
         ctx2.globalAlpha = 1; ctx2.fillStyle = g2; ctx2.fillRect(-W, -W * .9, W * 2, W * 1.8); ctx2.restore(); ctx2.globalCompositeOperation = "source-over";
       }
       var p = x / 900;
