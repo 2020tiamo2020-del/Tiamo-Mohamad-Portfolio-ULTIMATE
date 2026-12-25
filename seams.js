@@ -278,3 +278,109 @@
 
   if (window.__TM_SEAMS_TEST) window.__tmSeamsTest = { SEAMS, size, geo, setSize: (w, h) => { W = w; H = h; } };
 })();
+
+/* =====================================================================
+   CHANNEL GATE — the walk from AI Creation into the YouTube section.
+   Scrubbed by the page scroll (reversible, wheel never held). Remove this block to revert.
+   ===================================================================== */
+(() => {
+  const yt = document.getElementById("youtube");
+  if (!yt || window.__tsGate || matchMedia("(prefers-reduced-motion: reduce)").matches || /[?&]noseams/.test(location.search)) return;
+  window.__tsGate = true;
+  const css = document.createElement("style");
+  css.textContent = `
+.tsg{position:relative;height:300vh;direction:ltr}
+.tsg-s{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
+.tsg-s>*{position:absolute;pointer-events:none;will-change:transform,opacity}
+.tsg-bg{inset:0;background:radial-gradient(ellipse at 50% 45%,#241048 0,#0c0620 40%,#05030b 75%);-webkit-mask:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.tsg canvas{inset:0;width:100%;height:100%}
+.tsg-ray{left:50%;top:44%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:repeating-conic-gradient(rgba(150,90,255,.16) 0 5deg,transparent 5deg 18deg);-webkit-mask:radial-gradient(closest-side,#000 10%,transparent 62%);mask:radial-gradient(closest-side,#000 10%,transparent 62%)}
+.tsg-logo{left:50%;top:44%;width:min(52vh,70vw);aspect-ratio:1;margin:calc(min(52vh,70vw)/-2) 0 0 calc(min(52vh,70vw)/-2)}
+.tsg-logo img{width:100%;height:100%;display:block}
+.tsg-name{left:50%;top:73%;width:min(74vh,88vw)}
+.tsg-name img{width:100%;display:block}
+.tsg-ring{left:50%;top:44%;width:52vh;height:52vh;margin:-26vh;border-radius:50%;border:3px solid #c9a6ff;box-shadow:0 0 40px #8b35ff,inset 0 0 40px #16d8ff}
+.tsg-flare{left:0;right:0;top:44%;height:3px;background:linear-gradient(90deg,transparent,#8b35ff 25%,#fff 50%,#16d8ff 75%,transparent);box-shadow:0 0 24px 4px rgba(150,120,255,.7)}
+.tsg-play{left:50%;top:44%;width:26vh;height:18vh;margin:-9vh 0 0 -13vh;border-radius:5vh;background:linear-gradient(160deg,#ff5a5a,#e0001b 55%,#8e0010);box-shadow:0 0 60px rgba(255,30,60,.75),inset 0 2px 0 rgba(255,255,255,.45)}
+.tsg-play::after{content:"";position:absolute;left:39%;top:28%;border-style:solid;border-width:4vh 0 4vh 6.6vh;border-color:transparent transparent transparent #fff}
+.tsg-world{inset:0;background:radial-gradient(circle at 50% 45%,#3a0814,#12040a 55%,#07030a);display:grid;place-items:center}
+.tsg-tile{position:absolute;left:50%;top:45%;width:30vh;aspect-ratio:16/9;margin:-8.4vh 0 0 -15vh;border-radius:12px;border:1px solid rgba(255,120,140,.6);background:center/cover}
+.tsg-title{font:700 clamp(30px,6vh,64px)/1.3 Cairo,sans-serif;color:#fff;text-shadow:0 4px 24px #000;position:relative}
+.tsg-bar{left:0;right:0;height:9vh;background:#000}`;
+  document.head.appendChild(css);
+
+  const wrap = document.createElement("div"); wrap.className = "tsg"; wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = '<div class="tsg-s"><div class="tsg-bg"></div><div class="tsg-ray"></div><canvas></canvas><div class="tsg-ring"></div><div class="tsg-logo"><img src="images/ts-badge.webp" alt=""></div><div class="tsg-name"><img src="images/ts-name.webp" alt=""></div><div class="tsg-flare"></div><div class="tsg-play"></div><div class="tsg-world"><div class="tsg-title"></div></div><div class="tsg-bar" style="top:0"></div><div class="tsg-bar" style="bottom:0"></div></div>';
+  yt.parentNode.insertBefore(wrap, yt);
+  const $ = (s) => wrap.querySelector(s), bg = $(".tsg-bg"), ray = $(".tsg-ray"), ring = $(".tsg-ring"), logo = $(".tsg-logo"), name = $(".tsg-name"),
+    flare = $(".tsg-flare"), play = $(".tsg-play"), world = $(".tsg-world"), title = $(".tsg-title"), bars = wrap.querySelectorAll(".tsg-bar"), cv = $("canvas"), c = cv.getContext("2d");
+  const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), seg = (p, a, b) => clamp((p - a) / (b - a)),
+    io = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), back = (t) => 1 + 2.6 * Math.pow(t - 1, 3) + 1.6 * Math.pow(t - 1, 2);
+  const set = (e, o, t) => { e.style.opacity = o.toFixed(3); e.style.visibility = o > 0.002 ? "" : "hidden"; if (t !== undefined) e.style.transform = t; };
+  const DOTS = Array.from({ length: 130 }, (_, i) => ({ a: (i * 2.39996) % 6.2832, d: 0.25 + ((i * 53) % 97) / 110, s: 1 + (i % 3), k: (i % 17) / 60 }));
+  let tiles = [];
+  /* thumbnails come from the channel list itself, so new videos show up here too */
+  fetch("youtube.js").then((r) => r.text()).then((t) => {
+    const src = [...new Set([...t.matchAll(/thumb: "([^"]+)"/g)].map((m) => m[1]))].slice(0, 12);
+    tiles = src.map((s) => { const d = document.createElement("div"); d.className = "tsg-tile"; d.style.backgroundImage = 'url("' + s + '")'; d.style.opacity = 0; world.insertBefore(d, title); return d; });
+  }).catch(() => {});
+
+  function paint(p) {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    title.textContent = document.documentElement.lang === "ar" ? "من القناة" : "From the channel";
+    const inn = seg(p, 0, 0.1), outAll = seg(p, 0.93, 1);
+    const L = seg(p, 0.14, 0.34), N = io(seg(p, 0.28, 0.42)), P = seg(p, 0.48, 0.58), dive = io(seg(p, 0.64, 0.86)), gone = seg(p, 0.6, 0.7);
+    set(bg, inn * (1 - outAll));
+    const letter = io(seg(p, 0.02, 0.16)) * (1 - io(seg(p, 0.84, 0.95)));
+    bars[0].style.transform = "translateY(" + (letter - 1) * 100 + "%)"; bars[1].style.transform = "translateY(" + (1 - letter) * 100 + "%)";
+    set(ray, seg(p, 0.2, 0.4) * (1 - dive), "rotate(" + p * 160 + "deg) scale(" + (0.6 + L * 0.4) + ")");
+    /* stars spiral into the centre, then burst out as the logo lands */
+    c.clearRect(0, 0, W, H);
+    const R = Math.hypot(W, H) / 2, cx = W / 2, cy = H * 0.44, pull = io(seg(p, 0.02, 0.24)), burst = io(seg(p, 0.24, 0.5));
+    for (const d of DOTS) {
+      const q = clamp(pull + d.k), r = R * d.d * (burst > 0 ? burst : 1 - q), a = d.a + p * 5;
+      c.globalAlpha = inn * (burst > 0 ? 1 - burst * 0.7 : 1) * (1 - gone);
+      c.fillStyle = p > 0.5 ? "#ff6b7d" : d.s > 2 ? "#16d8ff" : "#c9a6ff";
+      c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, d.s, 0, 6.2832); c.fill();
+    }
+    /* the channel badge flips in; later it steps back behind the play button */
+    const dock = io(seg(p, 0.46, 0.6));
+    let turn = (1 - io(L)) * -540; if (Math.cos((turn * Math.PI) / 180) < 0) turn += 180;      /* a coin: never mirrored */
+    set(logo, seg(p, 0.14, 0.22) * (1 - gone), "perspective(900px) rotateY(" + turn + "deg) scale(" + (0.15 + 0.85 * back(L)) * (1 + dock * 0.18) + ")");
+    logo.style.filter = dock > 0.01 ? "brightness(" + (1 - dock * 0.45) + ")" : "";
+    set(name, N * (1 - gone), "translate(-50%," + (1 - N) * 60 + "px) scale(" + (0.9 + 0.1 * N) + ")");
+    const shock = seg(p, 0.3, 0.48);
+    set(ring, shock > 0 && shock < 1 ? 1 - shock : 0, "scale(" + (0.7 + shock * 2.4) + ")");
+    const fl = seg(p, 0.24, 0.44);
+    set(flare, Math.sin(Math.PI * fl), "scaleX(" + (0.1 + fl) + ")");
+    /* play button lands on the badge, then the camera flies into it */
+    set(play, seg(p, 0.48, 0.53) * (1 - seg(p, 0.72, 0.8)), "scale(" + (P > 0 ? back(P) : 0) * (1 + dive * dive * 22) + ")");
+    const w = seg(p, 0.66, 0.76);
+    set(world, w * (1 - outAll));
+    world.style.clipPath = dive < 1 ? "circle(" + (4 + dive * 110) + "% at 50% 44%)" : "none";
+    const fly = seg(p, 0.66, 0.93);
+    tiles.forEach((t, i) => {
+      const k = seg(fly, i * 0.05, i * 0.05 + 0.42), a = i * 2.4 + 0.6, far = 0.12 + k * k;
+      set(t, clamp(Math.sin(Math.PI * k) * 1.8), "translate(" + Math.cos(a) * far * W * 0.38 + "px," + Math.sin(a) * far * H * 0.38 + "px) scale(" + (0.2 + k * k * 1.3) + ")");
+    });
+    const tt = io(seg(p, 0.78, 0.88));
+    set(title, tt, "scale(" + (1.35 - 0.35 * tt) + ")");
+  }
+
+  let cur = 0, raf = 0;
+  const target = () => { const r = wrap.getBoundingClientRect(), h = innerHeight; return clamp((h * 0.6 - r.top) / (r.height - h + h * 0.6)); };
+  const near = () => { const r = wrap.getBoundingClientRect(); return r.bottom > -50 && r.top < innerHeight + 50; };
+  function loop() {
+    raf = 0;
+    const t = target();
+    cur += (t - cur) * 0.14;                 /* a little weight, like a camera */
+    if (Math.abs(t - cur) < 0.0006) cur = t;
+    paint(cur);
+    if (cur !== t && near()) raf = requestAnimationFrame(loop);
+  }
+  const kick = () => { if (!raf && near()) raf = requestAnimationFrame(loop); };
+  addEventListener("scroll", kick, { passive: true });
+  addEventListener("resize", kick);
+  kick();
+})();
