@@ -13,6 +13,7 @@
    thumb  = local thumbnail path inside images/ (320×180, 16:9)
    dur    = optional duration text shown on the card and in the active panel (m:ss)                        */
 const VIDEOS = [
+  { id: "0OfN_7unf2I", pl: "p3", en: "تحديث البيوس خطوة بخطوة : مع أهم النصائح .", ar: "تحديث البيوس خطوة بخطوة : مع أهم النصائح .", thumb: "images/yt-0OfN_7unf2I.jpg", dur: "" },
   { id: "weWLeVmgz-o", pl: "p4", en: "الضمان في مصر: القانون بيقول حاجة… والواقع بيقول حاجة تانية 🔴⚖️ (سنين ضمان مش سنة!)", ar: "الضمان في مصر: القانون بيقول حاجة… والواقع بيقول حاجة تانية 🔴⚖️ (سنين ضمان مش سنة!)", thumb: "images/yt-weWLeVmgz-o.jpg", dur: "" },
   { id: "u6PkbCk38VU", pl: "p1", en: "VPN مجاني؟ إنت بتبيع نفسك مجانًا - 281 تطبيق بيراقبوك 🔒", ar: "VPN مجاني؟ إنت بتبيع نفسك مجانًا - 281 تطبيق بيراقبوك 🔒", thumb: "images/yt-u6PkbCk38VU.jpg", dur: "" },
   { id: "3w9hVWdvCiA", pl: "p2", en: "اللقاء الأخير  _  فيلم مؤثر قصير :  المشهد كامل بالقناة", ar: "اللقاء الأخير  _  فيلم مؤثر قصير :  المشهد كامل بالقناة", thumb: "images/yt-3w9hVWdvCiA.jpg", dur: "" },
