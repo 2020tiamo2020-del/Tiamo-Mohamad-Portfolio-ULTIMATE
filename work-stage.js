@@ -558,8 +558,11 @@
   frame.addEventListener("pointerup", end);
   frame.addEventListener("pointercancel", () => { drag = false; });
   frame.addEventListener("wheel", e => {                              // trackpad sideways swipe changes item; vertical still scrolls the page
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && Math.abs(e.deltaX) > 24) { e.preventDefault(); if (!frame._w) { goItem(cur().at + ((e.deltaX > 0) !== rtl() ? 1 : -1)); frame._w = 1; setTimeout(() => (frame._w = 0), 450); } }
-  }, { passive: false });
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && Math.abs(e.deltaX) > 24) { if (!frame._w) { goItem(cur().at + ((e.deltaX > 0) !== rtl() ? 1 : -1)); frame._w = 1; setTimeout(() => (frame._w = 0), 450); } }
+  }, { passive: true });
+  /* stops the browser's swipe-back while over the stage, without blocking the wheel */
+  frame.addEventListener("pointerenter", () => (document.documentElement.style.overscrollBehaviorX = "none"));
+  frame.addEventListener("pointerleave", () => (document.documentElement.style.overscrollBehaviorX = ""));
   prev.addEventListener("click", () => goItem(cur().at - 1));
   next.addEventListener("click", () => goItem(cur().at + 1));
   frame.addEventListener("pointermove", e => {
