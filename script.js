@@ -1672,7 +1672,7 @@
         }), new IntersectionObserver(e => {
             n = e[0].isIntersecting, g()
         }, {
-            rootMargin: "2200px 0px 800px 0px"
+            rootMargin: "900px 0px 900px 0px"
         }).observe(e), new IntersectionObserver(e => {
             r = e[0].isIntersecting, g()
         }, {
@@ -1690,16 +1690,7 @@
                 i = t[(a + 1) % t.length];
             i && i !== r && o(i), n = !0, g()
         };
-        if (document.body.classList.contains("gate-locked")) {
-            const e = () => {
-                document.body.classList.contains("gate-locked") || (f(), document.removeEventListener("click", e, !0))
-            };
-            document.addEventListener("click", e, !0);
-            let t = 0;
-            const n = setInterval(() => {
-                t++, (!document.body.classList.contains("gate-locked") || t > 40) && (clearInterval(n), f())
-            }, 400)
-        } else setTimeout(f, 80);
+        /* videos are fetched only when the section is near (the observers above), never at page load */
         e.addEventListener("contextmenu", e => {
             e.target.closest("video") && e.preventDefault()
         }), e.addEventListener("dragstart", e => {
