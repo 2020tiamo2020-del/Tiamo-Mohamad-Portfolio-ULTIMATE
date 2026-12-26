@@ -14,10 +14,24 @@ jobs:
       - name: Add new videos
         run: |
           python3 - <<'PY'
-          import re, json, sys, urllib.request as U
+          import re, json, sys, time, urllib.request as U
+          def skip(kind, err, tb):                  # YouTube unreachable: try again next round, no failure e-mail
+              if issubclass(kind, OSError):
+                  print("::warning::YouTube not reachable right now, will retry next run:", err)
+                  sys.stdout.flush()
+                  import os; os._exit(0)
+              sys.__excepthook__(kind, err, tb)
+          sys.excepthook = skip
           def get(url, raw=False):
               req = U.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en", "Cookie": "SOCS=CAI"})
-              data = U.urlopen(req, timeout=30).read()
+              for attempt in range(4):              # YouTube sometimes answers 503 for a moment
+                  try:
+                      data = U.urlopen(req, timeout=30).read()
+                      break
+                  except Exception:
+                      if attempt == 3:
+                          raise
+                      time.sleep(20 * (attempt + 1))
               return data if raw else data.decode("utf-8", "replace")
           def feed(q):
               import xml.etree.ElementTree as ET
